@@ -76,13 +76,25 @@ def laporan_calk(
     return CalkResponse.model_validate(hasil, from_attributes=True)
 
 
+def _hitung(
+    jenis: str,
+    db: Session,
+    user_id: str,
+    tanggal_per: date | None,
+    tanggal_mulai: date | None,
+    tanggal_akhir: date | None,
+):
+    rentang = {"tanggal_mulai": tanggal_mulai, "tanggal_akhir": tanggal_akhir} if jenis == "laba-rugi" else {}
+    return PENGHITUNG[jenis](db, tanggal_per, user_id=user_id, **rentang)
+
+
 def _unduhan(laporan_per_jenis: dict[str, object], nama: str, format: str, tanggal_per: date | None) -> Response:
     nama_berkas = f"{nama}_{tanggal_per or date.today():%Y%m%d}.{format}"
     if format == "xlsx":
-        isi = buat_excel(laporan_per_jenis, tanggal_per)
+        isi = buat_excel(laporan_per_jenis)
         media_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     else:
-        isi = buat_csv(laporan_per_jenis, tanggal_per)
+        isi = buat_csv(laporan_per_jenis)
         media_type = "text/csv; charset=utf-8"
     return Response(isi, media_type=media_type, headers={"Content-Disposition": f'attachment; filename="{nama_berkas}"'})
 
@@ -92,12 +104,14 @@ def export_laporan(
     report_type: str,
     format: str = Query("xlsx", pattern="^(xlsx|csv)$"),
     tanggal_per: date | None = None,
+    tanggal_mulai: date | None = None,
+    tanggal_akhir: date | None = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_active_user),
 ):
     if report_type not in PENGHITUNG:
         raise HTTPException(status_code=404, detail=f"Jenis laporan '{report_type}' tidak dikenal")
-    laporan = PENGHITUNG[report_type](db, tanggal_per, user_id=current_user.id)
+    laporan = _hitung(report_type, db, current_user.id, tanggal_per, tanggal_mulai, tanggal_akhir)
     return _unduhan({report_type: laporan}, report_type, format, tanggal_per)
 
 
@@ -105,10 +119,12 @@ def export_laporan(
 def export_all_laporan(
     format: str = Query("xlsx", pattern="^(xlsx|csv)$"),
     tanggal_per: date | None = None,
+    tanggal_mulai: date | None = None,
+    tanggal_akhir: date | None = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_active_user),
 ):
     laporan_per_jenis = {
-        jenis: hitung(db, tanggal_per, user_id=current_user.id) for jenis, hitung in PENGHITUNG.items()
+        jenis: _hitung(jenis, db, current_user.id, tanggal_per, tanggal_mulai, tanggal_akhir) for jenis in PENGHITUNG
     }
     return _unduhan(laporan_per_jenis, "laporan-keuangan-semua", format, tanggal_per)

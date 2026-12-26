@@ -1,8 +1,4 @@
-"""
-Neraca Saldo (Trial Balance) — daftar semua akun beserta saldo akhirnya
-pada tanggal tertentu, untuk memastikan total debit = total kredit
-sebelum menyusun laporan keuangan.
-"""
+"""Neraca Saldo (Trial Balance): saldo akhir setiap akun pada periode tertentu."""
 
 from dataclasses import dataclass
 from datetime import date
@@ -10,8 +6,7 @@ from datetime import date
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.accounting.akun import saldo_bertambah_di_debit
-from app.database.models import Akun, JurnalDetail, JurnalUmum
+from app.database.models import Akun, JenisJurnal, JurnalDetail, JurnalUmum
 
 
 @dataclass
@@ -21,6 +16,16 @@ class NeracaSaldoBaris:
     kategori: str
     debit: float  # hanya diisi kalau saldo akhir akun ini di sisi debit
     kredit: float  # hanya diisi kalau saldo akhir akun ini di sisi kredit
+
+    @property
+    def saldo_debit(self) -> float:
+        """Negatif kalau akun bersaldo kredit."""
+        return self.debit - self.kredit
+
+    @property
+    def saldo_kredit(self) -> float:
+        """Negatif kalau akun bersaldo debit."""
+        return self.kredit - self.debit
 
 
 @dataclass
@@ -32,107 +37,67 @@ class NeracaSaldo:
 
     @property
     def is_balance(self) -> bool:
-        return round(self.total_debit, 2) == round(self.total_kredit, 2)
+        return self.total_debit == self.total_kredit
 
 
 def get_neraca_saldo(
     db: Session,
     tanggal_per: date | None = None,
-    user_id: str | None = None,
+    *,
+    user_id: str,
     tanggal_mulai: date | None = None,
     tanggal_akhir: date | None = None,
     upload_id: str | None = None,
+    tanpa_penutup: bool = False,
 ) -> NeracaSaldo:
     """
-    Hitung neraca saldo per tanggal tertentu (default: semua transaksi s/d hari ini).
-    Menjumlahkan seluruh debit & kredit per akun langsung lewat SQL aggregate
-    (lebih efisien daripada memuat semua baris jurnal ke Python).
+    `tanpa_penutup` mengabaikan jurnal penutup, yang menolkan pendapatan dan beban
+    setelah tutup buku. Laba rugi memerlukannya; neraca saldo tidak.
 
-    Kalau user_id diberikan, hanya jurnal milik user tersebut yang dihitung.
-    tanggal_mulai/tanggal_akhir: filter rentang transaksi (opsional).
-
-    Hasil di-cache per-request pada session (db.info) karena laporan lain
-    (laba rugi, posisi keuangan, dashboard) kerap memanggil fungsi ini dengan
-    kombinasi (tanggal_per, user_id) yang sama. Session request read-only,
-    jadi cache tidak pernah basi di dalam satu request.
+    Hasil disimpan di session karena satu request sering meminta kombinasi yang sama.
     """
     cache = db.info.setdefault("neraca_saldo_cache", {})
-    key = (tanggal_per, user_id, tanggal_mulai, tanggal_akhir, upload_id)
+    key = (tanggal_per, user_id, tanggal_mulai, tanggal_akhir, upload_id, tanpa_penutup)
     if key in cache:
         return cache[key]
 
     query = (
         db.query(
-            Akun.id,
             Akun.kode_akun,
             Akun.nama_akun,
             Akun.kategori,
-            Akun.saldo_normal,
-            func.coalesce(func.sum(JurnalDetail.debit), 0).label("total_debit"),
-            func.coalesce(func.sum(JurnalDetail.kredit), 0).label("total_kredit"),
+            func.sum(JurnalDetail.debit),
+            func.sum(JurnalDetail.kredit),
         )
-        .outerjoin(JurnalDetail, JurnalDetail.akun_id == Akun.id)
-        .outerjoin(JurnalUmum, JurnalUmum.id == JurnalDetail.jurnal_id)
-        .filter(Akun.is_active.is_(True))
+        .join(JurnalDetail, JurnalDetail.akun_id == Akun.id)
+        .join(JurnalUmum, JurnalUmum.id == JurnalDetail.jurnal_id)
+        .filter(Akun.user_id == user_id, Akun.is_active.is_(True))
     )
-    if user_id:
-        query = query.filter(Akun.user_id == user_id)
     if upload_id:
         query = query.filter(JurnalUmum.sumber_upload_id == upload_id)
+    if tanpa_penutup:
+        query = query.filter(JurnalUmum.jenis != JenisJurnal.PENUTUP)
     if tanggal_mulai:
-        query = query.filter((JurnalUmum.tanggal >= tanggal_mulai) | (JurnalUmum.tanggal.is_(None)))
-    if tanggal_akhir:
-        query = query.filter((JurnalUmum.tanggal <= tanggal_akhir) | (JurnalUmum.tanggal.is_(None)))
-    elif tanggal_per:
-        # baris akun tanpa transaksi tetap ikut (outer join), makanya filter tanggal
-        # digabung dengan OR is NULL supaya tidak ke-exclude
-        query = query.filter((JurnalUmum.tanggal <= tanggal_per) | (JurnalUmum.tanggal.is_(None)))
+        query = query.filter(JurnalUmum.tanggal >= tanggal_mulai)
+    batas_akhir = tanggal_akhir or tanggal_per
+    if batas_akhir:
+        query = query.filter(JurnalUmum.tanggal <= batas_akhir)
+    rows = query.group_by(Akun.id, Akun.kode_akun, Akun.nama_akun, Akun.kategori).order_by(Akun.kode_akun)
 
-    rows = query.group_by(Akun.id, Akun.kode_akun, Akun.nama_akun, Akun.kategori, Akun.saldo_normal).order_by(
-        Akun.kode_akun
-    ).all()
-
-    baris_list: list[NeracaSaldoBaris] = []
-    total_debit = 0.0
-    total_kredit = 0.0
-
-    for row in rows:
-        total_d = float(row.total_debit)
-        total_k = float(row.total_kredit)
-        if total_d == 0 and total_k == 0:
-            continue  # akun tanpa transaksi tidak perlu muncul di neraca saldo
-
-        bertambah_di_debit = saldo_bertambah_di_debit(row.saldo_normal)
-        saldo = (total_d - total_k) if bertambah_di_debit else (total_k - total_d)
-        saldo = round(saldo, 2)
-
-        debit_col = saldo if saldo > 0 and bertambah_di_debit else 0.0
-        kredit_col = saldo if saldo > 0 and not bertambah_di_debit else 0.0
-        # Kalau saldo negatif (kondisi tidak normal, misal kas minus), taruh di sisi lawannya
-        # supaya neraca saldo tetap merepresentasikan angka riil dan gampang terlihat janggal.
-        if saldo < 0:
-            if bertambah_di_debit:
-                kredit_col = abs(saldo)
-            else:
-                debit_col = abs(saldo)
-
-        baris_list.append(
-            NeracaSaldoBaris(
-                kode_akun=row.kode_akun,
-                nama_akun=row.nama_akun,
-                kategori=row.kategori.value,
-                debit=debit_col,
-                kredit=kredit_col,
-            )
+    baris = []
+    for kode_akun, nama_akun, kategori, jumlah_debit, jumlah_kredit in rows:
+        if not jumlah_debit and not jumlah_kredit:
+            continue
+        selisih = round(float(jumlah_debit) - float(jumlah_kredit), 2)
+        baris.append(
+            NeracaSaldoBaris(kode_akun, nama_akun, kategori.value, debit=max(0.0, selisih), kredit=max(0.0, -selisih))
         )
-        total_debit += debit_col
-        total_kredit += kredit_col
 
     hasil = NeracaSaldo(
         tanggal_per=tanggal_per,
-        baris=baris_list,
-        total_debit=round(total_debit, 2),
-        total_kredit=round(total_kredit, 2),
+        baris=baris,
+        total_debit=round(sum(b.debit for b in baris), 2),
+        total_kredit=round(sum(b.kredit for b in baris), 2),
     )
     cache[key] = hasil
     return hasil

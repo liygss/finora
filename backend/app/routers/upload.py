@@ -36,6 +36,7 @@ from app.database.models import (
     JurnalUmum,
     RoleUser,
     StatusUpload,
+    TutupBuku,
     UploadedFile,
     User,
 )
@@ -351,6 +352,9 @@ def reset_user_data(
         )
 
     logger.warning("RESET DATA oleh user %s (role=%s)", current_user.id, current_user.role.value)
+    # Tanpa ini tahun yang pernah ditutup tetap terkunci walau datanya sudah kosong.
+    db.query(TutupBuku).filter(TutupBuku.user_id == current_user.id).delete(synchronize_session=False)
+
     # 1. Semua jurnal milik user (termasuk orphan tanpa sumber_upload_id)
     jurnal_ids = [
         r[0]
@@ -454,6 +458,17 @@ def delete_upload(
     )
     if uploaded_file is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Upload tidak ditemukan")
+
+    jurnal_terkunci = (
+        db.query(JurnalUmum)
+        .filter(JurnalUmum.sumber_upload_id == upload_id, JurnalUmum.is_locked.is_(True))
+        .first()
+    )
+    if jurnal_terkunci:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"File ini berisi transaksi tahun {jurnal_terkunci.tanggal.year} yang bukunya sudah ditutup, jadi tidak bisa dihapus.",
+        )
 
     try:
         delete_by_source_file(upload_id)

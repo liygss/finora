@@ -20,7 +20,7 @@ from app.accounting.laporan_laba_rugi import get_laporan_laba_rugi
 from app.accounting.laporan_posisi_keuangan import get_laporan_posisi_keuangan
 from app.config.logging import get_logger
 from app.database.database import get_db
-from app.database.models import JurnalUmum, StatusUpload, UploadedFile, User
+from app.database.models import JenisJurnal, JurnalUmum, StatusUpload, UploadedFile, User
 from app.llm.ollama_service import OllamaError, chat_completion
 from app.middleware.auth import require_active_user
 from app.schemas.report_schema import (
@@ -67,7 +67,9 @@ def _resolve_upload_scope(db: Session, user_id: str, upload_id: str | None) -> U
 
 def _latest_data_date(db: Session, user_id: str, upload_id: str | None = None) -> date:
     """Tanggal transaksi terbaru milik user atau upload terpilih."""
-    query = db.query(func.max(JurnalUmum.tanggal)).filter(JurnalUmum.created_by_id == user_id)
+    query = db.query(func.max(JurnalUmum.tanggal)).filter(
+        JurnalUmum.created_by_id == user_id, JurnalUmum.jenis != JenisJurnal.PENUTUP
+    )
     if upload_id:
         query = query.filter(JurnalUmum.sumber_upload_id == upload_id)
     return query.scalar() or date.today()
@@ -462,8 +464,7 @@ def _build_alerts(
         )
 
     # warning: pendapatan ada tapi HPP tidak tercatat -> margin tidak realistis
-    laporan_rugi = get_laporan_laba_rugi(db, tanggal_per, user_id=user_id, upload_id=upload_id)
-    total_hpp = laporan_rugi.total_hpp
+    total_hpp = summary.hpp_bulan_ini
     if summary.pendapatan_bulan_ini > 0 and total_hpp <= 0:
         hasil.append(
             AlertItem(
@@ -639,6 +640,6 @@ def overview(
         ),
         produk=[
             StatistikProdukItem(produk=p.produk, nilai=p.nilai, jumlah=p.jumlah)
-            for p in get_statistik_produk(db, tanggal_per, current_user.id, upload_id=upload_id)
+            for p in get_statistik_produk(db, tanggal_per, user_id=current_user.id, upload_id=upload_id)
         ],
     )

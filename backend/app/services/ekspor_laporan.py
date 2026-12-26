@@ -3,7 +3,6 @@
 import csv
 import io
 from dataclasses import dataclass
-from datetime import date
 from enum import Enum
 
 from openpyxl import Workbook
@@ -147,8 +146,14 @@ PENYUSUN = {
 }
 
 
-def _keterangan_periode(tanggal_per: date | None) -> str:
-    return f"Per {format_tanggal(tanggal_per)}" if tanggal_per else "Seluruh transaksi yang tercatat"
+def _keterangan_periode(laporan) -> str:
+    mulai = getattr(laporan, "tanggal_mulai", None)  # hanya laba rugi yang memakai rentang
+    akhir = getattr(laporan, "tanggal_akhir", None) or laporan.tanggal_per
+    if mulai and akhir:
+        return f"{format_tanggal(mulai)} sampai {format_tanggal(akhir)}"
+    if mulai:
+        return f"Sejak {format_tanggal(mulai)}"
+    return f"Per {format_tanggal(akhir)}" if akhir else "Seluruh transaksi yang tercatat"
 
 
 def _tulis_baris(lembar: Worksheet, nomor: int, baris: Baris) -> None:
@@ -167,12 +172,12 @@ def _tulis_baris(lembar: Worksheet, nomor: int, baris: Baris) -> None:
             sel.alignment = Alignment(horizontal="right")
 
 
-def _isi_lembar(lembar: Worksheet, jenis: str, laporan, tanggal_per: date | None) -> None:
+def _isi_lembar(lembar: Worksheet, jenis: str, laporan) -> None:
     lembar.merge_cells("A1:D1")
     lembar["A1"] = JUDUL_LAPORAN[jenis]
     lembar["A1"].font = Font(name="Calibri", bold=True, size=14, color=WARNA_TINTA)
     lembar.merge_cells("A2:D2")
-    lembar["A2"] = _keterangan_periode(tanggal_per)
+    lembar["A2"] = _keterangan_periode(laporan)
 
     daftar_baris = PENYUSUN[jenis](laporan)
     for nomor, baris in enumerate(daftar_baris, start=BARIS_KEPALA_TABEL):
@@ -183,17 +188,17 @@ def _isi_lembar(lembar: Worksheet, jenis: str, laporan, tanggal_per: date | None
         lembar.column_dimensions[get_column_letter(kolom)].width = min(terpanjang + 4, LEBAR_KOLOM_MAKSIMAL)
 
 
-def buat_excel(laporan_per_jenis: dict[str, object], tanggal_per: date | None) -> bytes:
+def buat_excel(laporan_per_jenis: dict[str, object]) -> bytes:
     buku = Workbook()
     buku.remove(buku.active)
     for jenis, laporan in laporan_per_jenis.items():
-        _isi_lembar(buku.create_sheet(NAMA_LEMBAR[jenis]), jenis, laporan, tanggal_per)
+        _isi_lembar(buku.create_sheet(NAMA_LEMBAR[jenis]), jenis, laporan)
     berkas = io.BytesIO()
     buku.save(berkas)
     return berkas.getvalue()
 
 
-def buat_csv(laporan_per_jenis: dict[str, object], tanggal_per: date | None) -> str:
+def buat_csv(laporan_per_jenis: dict[str, object]) -> str:
     berkas = io.StringIO()
     berkas.write(BOM_UTF8)
     penulis = csv.writer(berkas)
@@ -202,6 +207,6 @@ def buat_csv(laporan_per_jenis: dict[str, object], tanggal_per: date | None) -> 
         if urutan > 0:
             penulis.writerows([[], []])
         if gabungan:
-            penulis.writerows([[JUDUL_LAPORAN[jenis]], [_keterangan_periode(tanggal_per)], []])
+            penulis.writerows([[JUDUL_LAPORAN[jenis]], [_keterangan_periode(laporan)], []])
         penulis.writerows(baris.sel for baris in PENYUSUN[jenis](laporan))
     return berkas.getvalue()

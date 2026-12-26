@@ -35,15 +35,10 @@ export default function LaporanPage() {
   const [rentang, setRentang] = useState({ mulai: '', akhir: '' })
   const [mencetak, setMencetak] = useState(false)
   const aktif = LAPORAN.find((l) => l.nilai === searchParams.get('jenis')) ?? LAPORAN[0]
-  const berentang = Boolean(rentang.mulai && rentang.akhir)
+  const [mulai, akhir] = rentang.mulai && rentang.akhir ? [rentang.mulai, rentang.akhir] : [`${per.slice(0, 4)}-01-01`, per]
 
-  const parameter = (jenis) => ({
-    tanggal_per: per,
-    ...(jenis === 'laba-rugi' && berentang && { tanggal_mulai: rentang.mulai, tanggal_akhir: rentang.akhir }),
-  })
-  const periode = (jenis) => (jenis === 'laba-rugi' && berentang
-    ? `${tanggalPanjang(rentang.mulai)} sampai ${tanggalPanjang(rentang.akhir)}`
-    : jenis === 'laba-rugi' ? `Sampai ${tanggalPanjang(per)}` : `Per ${tanggalPanjang(per)}`)
+  const parameter = (jenis) => ({ tanggal_per: per, ...(jenis === 'laba-rugi' && { tanggal_mulai: mulai, tanggal_akhir: akhir }) })
+  const periode = (jenis) => (jenis === 'laba-rugi' ? `${tanggalPanjang(mulai)} sampai ${tanggalPanjang(akhir)}` : `Per ${tanggalPanjang(per)}`)
 
   const { data, galat, memuat, muat } = useData(`/accounting/laporan/${aktif.nilai}`, parameter(aktif.nilai))
 
@@ -62,7 +57,7 @@ export default function LaporanPage() {
     }
     setMencetak(false)
   }
-  const tautanUnduh = (format) => `${client.defaults.baseURL}/accounting/laporan/export-all?format=${format}&tanggal_per=${per}`
+  const tautanUnduh = (format) => `${client.defaults.baseURL}/accounting/laporan/export-all?format=${format}&tanggal_per=${per}&tanggal_mulai=${mulai}&tanggal_akhir=${akhir}`
 
   return (
     <>
@@ -79,7 +74,7 @@ export default function LaporanPage() {
       {aktif.nilai === 'laba-rugi' && (
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <span className="text-redup">Hanya transaksi antara</span>
-          <RentangTanggal {...rentang} onUbah={(mulai, akhir) => setRentang({ mulai, akhir })} />
+          <RentangTanggal {...rentang} onUbah={(dari, sampai) => setRentang({ mulai: dari, akhir: sampai })} />
           {(rentang.mulai || rentang.akhir) && <button type="button" className="tautan" onClick={() => setRentang({ mulai: '', akhir: '' })}>Hapus rentang</button>}
         </div>
       )}
@@ -92,7 +87,7 @@ export default function LaporanPage() {
           : <aktif.Isi data={data} />)}
       </Panel>
       {!memuat && data && data.is_balance === false && (
-        <Catatan jenis="perhatian" judul="Kedua sisi belum sama" className="mt-4">Biasanya ada akun yang bersaldo di sisi sebaliknya, misalnya utang yang dibayar melebihi catatannya. Periksa akun itu di buku besar.</Catatan>
+        <Catatan jenis="perhatian" judul="Kedua sisi belum sama" className="mt-4">Ada jurnal yang jumlah debit dan kreditnya berbeda. Periksa jurnal terakhir yang dicatat.</Catatan>
       )}
     </>
   )

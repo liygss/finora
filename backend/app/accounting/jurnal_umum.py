@@ -52,7 +52,7 @@ def next_no_bukti(db: Session, prefix: str, user_id: str) -> str:
     return next(no_bukti for no_bukti in kandidat if no_bukti not in terpakai)
 
 
-def buat_jurnal(
+def tambah_jurnal(
     db: Session,
     no_bukti: str,
     tanggal: date,
@@ -63,7 +63,7 @@ def buat_jurnal(
     sumber_upload_id: str | None = None,
 ) -> JurnalUmum:
     """
-    Membuat satu jurnal (header + detail). Melempar JurnalError kalau:
+    Menambahkan satu jurnal (header + detail) tanpa commit. Melempar JurnalError kalau:
     - no_bukti sudah dipakai pengguna yang sama
     - salah satu kode akun tidak ditemukan
     - jurnal tidak balance
@@ -111,9 +111,16 @@ def buat_jurnal(
         )
 
     db.add(jurnal)
+    db.flush()
+    logger.info("Jurnal %s (%s) dibuat", jurnal.no_bukti, jenis.value)
+    return jurnal
+
+
+def buat_jurnal(db: Session, **isi) -> JurnalUmum:
+    """Seperti `tambah_jurnal`, langsung disimpan."""
+    jurnal = tambah_jurnal(db, **isi)
     db.commit()
     db.refresh(jurnal)
-    logger.info("Jurnal %s (%s) dibuat", jurnal.no_bukti, jenis.value)
     return jurnal
 
 

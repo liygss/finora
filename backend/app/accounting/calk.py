@@ -16,9 +16,8 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
-from app.config.logging import get_logger
-
-logger = get_logger(__name__)
+from app.accounting.laporan_laba_rugi import BarisLaporan, get_laporan_laba_rugi
+from app.accounting.laporan_posisi_keuangan import get_laporan_posisi_keuangan
 
 KEBIJAKAN_AKUNTANSI_STANDAR: list[str] = [
     "Laporan keuangan disusun sesuai dengan Standar Akuntansi Keuangan Entitas "
@@ -57,61 +56,32 @@ def get_calk(
     db: Session,
     tanggal_per: date | None = None,
     ambang_material: float = 0.0,
-    user_id: str | None = None,
+    *,
+    user_id: str,
 ) -> CatatanLaporanKeuangan:
     """
     `ambang_material`: kalau diisi > 0, hanya akun dengan nilai >= ambang ini
     yang dimasukkan ke rincian (supaya CALK tidak dipenuhi akun kecil).
+
+    Pendapatan dan beban dihitung sejak awal tahun `tanggal_per`, sama dengan laba rugi tahunan.
     """
-    from app.accounting.laporan_laba_rugi import get_laporan_laba_rugi
-    from app.accounting.laporan_posisi_keuangan import get_laporan_posisi_keuangan
+    awal_tahun = tanggal_per and tanggal_per.replace(month=1, day=1)
+    posisi_keuangan = get_laporan_posisi_keuangan(db, tanggal_per, user_id=user_id)
+    laba_rugi = get_laporan_laba_rugi(db, tanggal_per, user_id=user_id, tanggal_mulai=awal_tahun)
+
+    def rincian(daftar: list[BarisLaporan]) -> list[RincianAkun]:
+        return [RincianAkun(b.kode_akun, b.nama_akun, b.nilai) for b in daftar if abs(b.nilai) >= ambang_material]
 
     calk = CatatanLaporanKeuangan(
         tanggal_per=tanggal_per,
         kebijakan_akuntansi=list(KEBIJAKAN_AKUNTANSI_STANDAR),
+        rincian_aset=rincian(posisi_keuangan.aset),
+        rincian_liabilitas=rincian(posisi_keuangan.liabilitas),
+        rincian_pendapatan=rincian(laba_rugi.pendapatan),
+        rincian_beban=rincian(laba_rugi.hpp + laba_rugi.beban_operasional),
     )
-
-    try:
-        posisi_keuangan = get_laporan_posisi_keuangan(db, tanggal_per, user_id=user_id)
-    except Exception as exc:
-        logger.error("Gagal memuat laporan posisi keuangan untuk CALK: %s", exc)
-        calk.catatan_tambahan.append(f"Gagal memuat data posisi keuangan: {exc}")
-        posisi_keuangan = None
-
-    try:
-        laba_rugi = get_laporan_laba_rugi(db, tanggal_per, user_id=user_id)
-    except Exception as exc:
-        logger.error("Gagal memuat laporan laba rugi untuk CALK: %s", exc)
-        calk.catatan_tambahan.append(f"Gagal memuat data laba rugi: {exc}")
-        laba_rugi = None
-
-    if posisi_keuangan is not None:
-        calk.rincian_aset = [
-            RincianAkun(b.kode_akun, b.nama_akun, b.nilai)
-            for b in posisi_keuangan.aset
-            if abs(b.nilai) >= ambang_material
-        ]
-        calk.rincian_liabilitas = [
-            RincianAkun(b.kode_akun, b.nama_akun, b.nilai)
-            for b in posisi_keuangan.liabilitas
-            if abs(b.nilai) >= ambang_material
-        ]
-        if not posisi_keuangan.is_balance:
-            calk.catatan_tambahan.append(
-                "PERINGATAN: Laporan Posisi Keuangan belum balance (Total Aset != "
-                "Total Liabilitas + Modal). Periksa kembali jurnal yang sudah diinput."
-            )
-
-    if laba_rugi is not None:
-        calk.rincian_pendapatan = [
-            RincianAkun(b.kode_akun, b.nama_akun, b.nilai)
-            for b in laba_rugi.pendapatan
-            if abs(b.nilai) >= ambang_material
-        ]
-        calk.rincian_beban = [
-            RincianAkun(b.kode_akun, b.nama_akun, b.nilai)
-            for b in (laba_rugi.hpp + laba_rugi.beban_operasional)
-            if abs(b.nilai) >= ambang_material
-        ]
-
+    if not posisi_keuangan.is_balance:
+        calk.catatan_tambahan.append(
+            "Total aset belum sama dengan total liabilitas dan modal. Periksa kembali jurnal yang sudah dicatat."
+        )
     return calk
