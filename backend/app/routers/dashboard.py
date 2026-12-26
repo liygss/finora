@@ -1,6 +1,5 @@
 """Endpoint dashboard: ringkasan, tren, rincian beban, proyeksi, peringatan, dan Insight AI."""
 
-import asyncio
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -8,11 +7,11 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.accounting.dashboard_metrics import get_statistik_produk
-from app.config.logging import get_logger
 from app.database.database import get_db
 from app.database.models import JenisJurnal, JurnalUmum, StatusUpload, UploadedFile, User
-from app.llm.ollama_service import OllamaError, chat_completion
+from app.llm.ollama_service import chat_completion
 from app.middleware.auth import require_active_user
+from app.routers.panggil_ai import panggil_ai
 from app.schemas.report_schema import (
     DashboardAlertsResponse,
     DashboardInsightResponse,
@@ -28,7 +27,6 @@ from app.services import dashboard as layanan
 from app.services.dashboard import Lingkup
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
-logger = get_logger(__name__)
 
 INSIGHT_TIMEOUT_SECONDS = 90
 
@@ -111,23 +109,7 @@ async def insight(
         )
 
     pesan = layanan.susun_pesan_insight(db, lingkup, data)
-    try:
-        jawaban = await asyncio.wait_for(
-            asyncio.to_thread(chat_completion, pesan, temperature=0.3),
-            timeout=INSIGHT_TIMEOUT_SECONDS,
-        )
-    except asyncio.TimeoutError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_504_GATEWAY_TIMEOUT,
-            detail="Insight AI terlalu lama merespons. Silakan coba lagi nanti.",
-        ) from exc
-    except OllamaError as exc:
-        logger.warning("Insight AI gagal: %s", exc)
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Layanan AI sedang sibuk. Silakan coba lagi.",
-        ) from exc
-
+    jawaban = await panggil_ai(chat_completion, pesan, temperature=0.3, batas_detik=INSIGHT_TIMEOUT_SECONDS)
     return DashboardInsightResponse(
         insight=jawaban.strip() or "Belum ada insight yang bisa disusun.",
         generated_at=date.today(),

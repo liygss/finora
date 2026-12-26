@@ -16,6 +16,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.accounting.akun import list_all_akun_aktif
+from app.accounting.format import format_rupiah
 from app.config.logging import get_logger
 from app.database.models import (
     ChatSession,
@@ -89,13 +90,6 @@ def _detect_intent(question: str) -> list[str]:
 # Financial data fetchers
 # ---------------------------------------------------------------------------
 
-def _fmt_rp(value: float) -> str:
-    """Format float ke string Rupiah tanpa desimal jika bulat."""
-    if value == int(value):
-        return f"Rp {value:,.0f}".replace(",", ".")
-    return f"Rp {value:,.2f}".replace(",", ".")
-
-
 def _analyze_staged_file(uploaded_file) -> str | None:
     """Analisis file STAGED dari file mentah (belum di-commit ke jurnal)."""
     try:
@@ -127,7 +121,7 @@ def _analyze_staged_file(uploaded_file) -> str | None:
         numeric_cols = df.select_dtypes(include='number').columns.tolist()
         if numeric_cols:
             total = df[numeric_cols].sum().sum()
-            lines.append(f"- **Total nilai (approx):** {_fmt_rp(float(total))}")
+            lines.append(f"- **Total nilai (approx):** {format_rupiah(float(total))}")
 
         lines.append("")
         lines.append("**Catatan:** Data ini belum disimpan ke jurnal. Ketik 'simpan' atau 'masukkan ke jurnal' untuk mengonfirmasi.")
@@ -149,20 +143,20 @@ def _get_laba_rugi_context(db: Session, tanggal_per: date | None = None, user_id
     if lr.pendapatan:
         lines.append("### Pendapatan")
         for b in lr.pendapatan:
-            lines.append(f"- {b.nama_akun}: {_fmt_rp(b.nilai)}")
-        lines.append(f"**Total Pendapatan: {_fmt_rp(lr.total_pendapatan)}**")
+            lines.append(f"- {b.nama_akun}: {format_rupiah(b.nilai)}")
+        lines.append(f"**Total Pendapatan: {format_rupiah(lr.total_pendapatan)}**")
     if lr.hpp:
         lines.append("### HPP (Beban Pokok Penjualan)")
         for b in lr.hpp:
-            lines.append(f"- {b.nama_akun}: {_fmt_rp(b.nilai)}")
-        lines.append(f"**Total HPP: {_fmt_rp(lr.total_hpp)}**")
+            lines.append(f"- {b.nama_akun}: {format_rupiah(b.nilai)}")
+        lines.append(f"**Total HPP: {format_rupiah(lr.total_hpp)}**")
     if lr.beban_operasional:
         lines.append("### Beban Operasional")
         for b in lr.beban_operasional:
-            lines.append(f"- {b.nama_akun}: {_fmt_rp(b.nilai)}")
-        lines.append(f"**Total Beban Operasional: {_fmt_rp(lr.total_beban_operasional)}**")
-    lines.append(f"\n**Laba Kotor: {_fmt_rp(lr.laba_kotor)}**")
-    lines.append(f"**Laba Bersih: {_fmt_rp(lr.laba_bersih)}**")
+            lines.append(f"- {b.nama_akun}: {format_rupiah(b.nilai)}")
+        lines.append(f"**Total Beban Operasional: {format_rupiah(lr.total_beban_operasional)}**")
+    lines.append(f"\n**Laba Kotor: {format_rupiah(lr.laba_kotor)}**")
+    lines.append(f"**Laba Bersih: {format_rupiah(lr.laba_bersih)}**")
     return "\n".join(lines)
 
 
@@ -173,19 +167,19 @@ def _get_posisi_keuangan_context(db: Session, tanggal_per: date | None = None, u
     if pk.aset:
         lines.append("### Aset")
         for b in pk.aset:
-            lines.append(f"- {b.nama_akun}: {_fmt_rp(b.nilai)}")
-        lines.append(f"**Total Aset: {_fmt_rp(pk.total_aset)}**")
+            lines.append(f"- {b.nama_akun}: {format_rupiah(b.nilai)}")
+        lines.append(f"**Total Aset: {format_rupiah(pk.total_aset)}**")
     if pk.liabilitas:
         lines.append("### Liabilitas")
         for b in pk.liabilitas:
-            lines.append(f"- {b.nama_akun}: {_fmt_rp(b.nilai)}")
-        lines.append(f"**Total Liabilitas: {_fmt_rp(pk.total_liabilitas)}**")
+            lines.append(f"- {b.nama_akun}: {format_rupiah(b.nilai)}")
+        lines.append(f"**Total Liabilitas: {format_rupiah(pk.total_liabilitas)}**")
     if pk.modal:
         lines.append("### Modal")
         for b in pk.modal:
-            lines.append(f"- {b.nama_akun}: {_fmt_rp(b.nilai)}")
-        lines.append(f"Laba/Rugi Berjalan: {_fmt_rp(pk.laba_rugi_berjalan)}")
-        lines.append(f"**Total Modal: {_fmt_rp(pk.total_modal)}**")
+            lines.append(f"- {b.nama_akun}: {format_rupiah(b.nilai)}")
+        lines.append(f"Laba/Rugi Berjalan: {format_rupiah(pk.laba_rugi_berjalan)}")
+        lines.append(f"**Total Modal: {format_rupiah(pk.total_modal)}**")
     lines.append(f"\nApakah Balance: {'Ya' if pk.is_balance else 'Tidak'}")
     return "\n".join(lines)
 
@@ -199,11 +193,11 @@ def _get_neraca_saldo_context(db: Session, tanggal_per: date | None = None, user
     lines.append("| Nama Akun | Debit | Kredit |")
     lines.append("|-----------|-------|--------|")
     for b in ns.baris:
-        d = _fmt_rp(b.debit) if b.debit > 0 else "-"
-        k = _fmt_rp(b.kredit) if b.kredit > 0 else "-"
+        d = format_rupiah(b.debit) if b.debit > 0 else "-"
+        k = format_rupiah(b.kredit) if b.kredit > 0 else "-"
         lines.append(f"| {b.nama_akun} | {d} | {k} |")
-    lines.append(f"\n**Total Debit: {_fmt_rp(ns.total_debit)}**")
-    lines.append(f"**Total Kredit: {_fmt_rp(ns.total_kredit)}**")
+    lines.append(f"\n**Total Debit: {format_rupiah(ns.total_debit)}**")
+    lines.append(f"**Total Kredit: {format_rupiah(ns.total_kredit)}**")
     lines.append(f"Balance: {'Ya' if ns.is_balance else 'Tidak'}")
     return "\n".join(lines)
 
@@ -213,15 +207,15 @@ def _get_dashboard_context(db: Session, tanggal_per: date | None = None, user_id
     ds = get_dashboard_summary(db, tanggal_per, user_id=user_id)
     lines = ["## Ringkasan Keuangan (Dashboard)"]
     lines.append(f"Per: {ds.tanggal_per}")
-    lines.append(f"- Saldo Kas: {_fmt_rp(ds.saldo_kas)}")
-    lines.append(f"- Saldo Bank: {_fmt_rp(ds.saldo_bank)}")
-    lines.append(f"- Total Kas & Bank: {_fmt_rp(ds.total_kas_dan_bank)}")
-    lines.append(f"- Pendapatan Bulan Ini: {_fmt_rp(ds.pendapatan_bulan_ini)}")
-    lines.append(f"- Beban Bulan Ini: {_fmt_rp(ds.beban_bulan_ini)}")
-    lines.append(f"- Laba/Rugi Bulan Ini: {_fmt_rp(ds.laba_rugi_bulan_ini)}")
-    lines.append(f"- Total Pendapatan Tahun Berjalan: {_fmt_rp(ds.total_pendapatan_tahun_berjalan)}")
-    lines.append(f"- Total Beban Tahun Berjalan: {_fmt_rp(ds.total_beban_tahun_berjalan)}")
-    lines.append(f"- Laba/Rugi Tahun Berjalan: {_fmt_rp(ds.laba_rugi_tahun_berjalan)}")
+    lines.append(f"- Saldo Kas: {format_rupiah(ds.saldo_kas)}")
+    lines.append(f"- Saldo Bank: {format_rupiah(ds.saldo_bank)}")
+    lines.append(f"- Total Kas & Bank: {format_rupiah(ds.total_kas_dan_bank)}")
+    lines.append(f"- Pendapatan Bulan Ini: {format_rupiah(ds.pendapatan_bulan_ini)}")
+    lines.append(f"- Beban Bulan Ini: {format_rupiah(ds.beban_bulan_ini)}")
+    lines.append(f"- Laba/Rugi Bulan Ini: {format_rupiah(ds.laba_rugi_bulan_ini)}")
+    lines.append(f"- Total Pendapatan Tahun Berjalan: {format_rupiah(ds.total_pendapatan_tahun_berjalan)}")
+    lines.append(f"- Total Beban Tahun Berjalan: {format_rupiah(ds.total_beban_tahun_berjalan)}")
+    lines.append(f"- Laba/Rugi Tahun Berjalan: {format_rupiah(ds.laba_rugi_tahun_berjalan)}")
     lines.append(f"- Jumlah Transaksi Bulan Ini: {ds.jumlah_transaksi_bulan_ini}")
     return "\n".join(lines)
 
@@ -244,7 +238,7 @@ def _get_jurnal_context(db: Session, user_id: str, limit: int = 10) -> str:
         for d in j.detail:
             side = "Debit" if d.debit > 0 else "Kredit"
             val = d.debit if d.debit > 0 else d.kredit
-            lines.append(f"- {d.akun.nama_akun}: {side} {_fmt_rp(float(val))}")
+            lines.append(f"- {d.akun.nama_akun}: {side} {format_rupiah(float(val))}")
     return "\n".join(lines)
 
 
@@ -260,12 +254,12 @@ def _get_buku_besar_context(db: Session, user_id: str, question: str) -> str:
         try:
             bb = get_buku_besar(db, kode, user_id=user_id)
             lines = [f"## Buku Besar — {bb.nama_akun}"]
-            lines.append(f"Saldo Awal: {_fmt_rp(bb.saldo_awal)}")
+            lines.append(f"Saldo Awal: {format_rupiah(bb.saldo_awal)}")
             for baris in bb.baris:
-                d = _fmt_rp(baris.debit) if baris.debit > 0 else "-"
-                k = _fmt_rp(baris.kredit) if baris.kredit > 0 else "-"
-                lines.append(f"- {baris.tanggal} | {baris.no_bukti} | {baris.deskripsi} | D: {d} | K: {k} | Saldo: {_fmt_rp(baris.saldo_berjalan)}")
-            lines.append(f"\n**Saldo Akhir: {_fmt_rp(bb.saldo_akhir)}**")
+                d = format_rupiah(baris.debit) if baris.debit > 0 else "-"
+                k = format_rupiah(baris.kredit) if baris.kredit > 0 else "-"
+                lines.append(f"- {baris.tanggal} | {baris.no_bukti} | {baris.deskripsi} | D: {d} | K: {k} | Saldo: {format_rupiah(baris.saldo_berjalan)}")
+            lines.append(f"\n**Saldo Akhir: {format_rupiah(bb.saldo_akhir)}**")
             return "\n".join(lines)
         except ValueError:
             pass
@@ -382,8 +376,8 @@ def _analyze_committed_journals(uploaded_file, jurnals, db) -> str | None:
         "### Ringkasan Transaksi",
         f"- **Jumlah Jurnal:** {len(jurnals)}",
         f"- **Total Transaksi (Detail):** {len(all_details)}",
-        f"- **Total Debit:** {_fmt_rp(total_debit)}",
-        f"- **Total Kredit:** {_fmt_rp(total_kredit)}",
+        f"- **Total Debit:** {format_rupiah(total_debit)}",
+        f"- **Total Kredit:** {format_rupiah(total_kredit)}",
         "",
     ]
 
@@ -393,8 +387,8 @@ def _analyze_committed_journals(uploaded_file, jurnals, db) -> str | None:
         lines.append("|-----------|-------|--------|-----------|")
         sorted_akun = sorted(akun_summary.items(), key=lambda x: x[1]["debit"] + x[1]["kredit"], reverse=True)
         for nama, data in sorted_akun:
-            d = _fmt_rp(data["debit"]) if data["debit"] > 0 else "-"
-            k = _fmt_rp(data["kredit"]) if data["kredit"] > 0 else "-"
+            d = format_rupiah(data["debit"]) if data["debit"] > 0 else "-"
+            k = format_rupiah(data["kredit"]) if data["kredit"] > 0 else "-"
             lines.append(f"| {nama} | {d} | {k} | {data['count']}x |")
         lines.append("")
 
@@ -433,7 +427,7 @@ def _analyze_committed_journals(uploaded_file, jurnals, db) -> str | None:
             side = "Debit" if d.debit > 0 else "Kredit"
             val = d.debit if d.debit > 0 else d.kredit
             nama_akun = d.akun.nama_akun if d.akun else "Unknown"
-            lines.append(f"  - {side}: {nama_akun} {_fmt_rp(float(val))}")
+            lines.append(f"  - {side}: {nama_akun} {format_rupiah(float(val))}")
 
     return "\n".join(lines)
 

@@ -18,7 +18,8 @@ from app.database.models import (
 )
 from app.main import app
 from app.rag import rag_pipeline, retriever
-from app.routers import chatbot
+from app.routers import chatbot_jurnal
+from app.services import konsultasi_pajak
 from app.services.ingestion import ingestion_pipeline, qdrant_service
 
 PASSWORD = "Contoh1234!"
@@ -129,7 +130,7 @@ class TestDaftarAkun:
             prompt.append(messages[0]["content"])
             return '{"detail": [{"kode_akun": "5-7777"}], "items": [{"detail": [{"kode_akun": "5-7777"}]}]}'
 
-        monkeypatch.setattr(chatbot, "chat_completion", _llm)
+        monkeypatch.setattr(chatbot_jurnal, "chat_completion", _llm)
         _buat_akun(pengguna_a)
 
         assert "5-7777" in pengguna_a.post(path, json=body).text
@@ -296,7 +297,7 @@ class TestPencarianAsisten:
             return "Jawaban contoh"
 
         monkeypatch.setattr(rag_pipeline, "chat_completion", _llm)
-        monkeypatch.setattr(chatbot, "chat_completion", _llm)
+        monkeypatch.setattr(konsultasi_pajak, "chat_completion", _llm)
 
         hasil = pengguna_b.post(path, json=body)
 

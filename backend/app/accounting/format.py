@@ -1,14 +1,17 @@
+import re
 from datetime import date
 
 NAMA_BULAN = (
     "Januari", "Februari", "Maret", "April", "Mei", "Juni",
     "Juli", "Agustus", "September", "Oktober", "November", "Desember",
 )
+PENGALI = {"miliar": 1e9, "milyar": 1e9, "juta": 1e6, "jt": 1e6, "ribu": 1e3, "rb": 1e3}
 
 
 def format_rupiah(nilai: float) -> str:
     desimal = 0 if nilai == int(nilai) else 2
-    return "Rp " + f"{nilai:,.{desimal}f}".translate(str.maketrans(",.", ".,"))
+    angka = f"{abs(nilai):,.{desimal}f}".translate(str.maketrans(",.", ".,"))
+    return f"-Rp{angka}" if nilai < 0 else f"Rp{angka}"
 
 
 def format_tanggal(tanggal: date) -> str:
@@ -21,3 +24,25 @@ def format_bulan(tanggal: date) -> str:
 
 def singkatan_bulan(tanggal: date) -> str:
     return NAMA_BULAN[tanggal.month - 1][:3]
+
+
+def baca_nominal(nilai) -> float | None:
+    """Membaca nominal yang ditulis orang atau LLM: 25000000, "Rp. 25.000.000", "1,5 juta", "30 jt"."""
+    if isinstance(nilai, bool) or not isinstance(nilai, (int, float, str)):
+        return None
+    if not isinstance(nilai, str):
+        return float(nilai)
+
+    teks = re.sub(r"rp\.?|\s", "", nilai.lower())
+    pengali = next((besar for satuan, besar in PENGALI.items() if satuan in teks), 1)
+    teks = re.sub("|".join(PENGALI), "", teks).strip(".,")
+    if re.fullmatch(r"\d{1,3}(\.\d{3})+(,\d+)?", teks):
+        teks = teks.replace(".", "").replace(",", ".")
+    elif re.fullmatch(r"\d{1,3}(,\d{3})+(\.\d+)?", teks):
+        teks = teks.replace(",", "")
+    else:
+        teks = teks.replace(",", ".")
+    try:
+        return float(teks) * pengali
+    except ValueError:
+        return None

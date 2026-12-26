@@ -6,7 +6,8 @@ from statistics import median
 
 from sqlalchemy.orm import Session
 
-from app.database.models import JurnalDetail, JurnalUmum, UploadedFile
+from app.accounting.format import format_rupiah
+from app.database.models import JurnalUmum, UploadedFile
 
 MAX_JURNAL_DIPERIKSA = 500
 MAX_TEMUAN = 20
@@ -21,12 +22,6 @@ class TemuanAnomali:
     deskripsi: str
     detail: str
     nominal: float | None = None
-
-
-def _fmt_rp(value: float) -> str:
-    if value == int(value):
-        return f"Rp {value:,.0f}".replace(",", ".")
-    return f"Rp {value:,.2f}".replace(",", ".")
 
 
 def _normal_deskripsi(text: str) -> str:
@@ -104,7 +99,7 @@ def detect_from_journals(
                 no_bukti=jurnal.no_bukti,
                 tanggal=tanggal,
                 deskripsi=jurnal.deskripsi,
-                detail=f"Debit {_fmt_rp(total_debit)} vs kredit {_fmt_rp(total_kredit)}, selisih {_fmt_rp(selisih)}",
+                detail=f"Debit {format_rupiah(total_debit)} vs kredit {format_rupiah(total_kredit)}, selisih {format_rupiah(selisih)}",
                 nominal=selisih,
             ))
 
@@ -129,7 +124,7 @@ def detect_from_journals(
                     no_bukti=jurnal.no_bukti,
                     tanggal=tanggal,
                     deskripsi=jurnal.deskripsi,
-                    detail=f"Akun {nama_akun} memiliki debit {_fmt_rp(debit)} dan kredit {_fmt_rp(kredit)}",
+                    detail=f"Akun {nama_akun} memiliki debit {format_rupiah(debit)} dan kredit {format_rupiah(kredit)}",
                 ))
             if detail.akun is not None and not detail.akun.is_active:
                 _tambah(temuan, TemuanAnomali(
@@ -182,7 +177,7 @@ def detect_from_journals(
                     no_bukti=jurnal.no_bukti,
                     tanggal=tanggal,
                     deskripsi=jurnal.deskripsi,
-                    detail=f"Nominal di luar rentang wajar {_fmt_rp(max(bawah, 0))} – {_fmt_rp(atas)}",
+                    detail=f"Nominal di luar rentang wajar {format_rupiah(max(bawah, 0))} sampai {format_rupiah(atas)}",
                     nominal=nilai,
                 ))
 
@@ -254,7 +249,7 @@ def detect_from_staged_file(uploaded_file: UploadedFile) -> list[TemuanAnomali]:
                     no_bukti=uploaded_file.original_filename,
                     tanggal=tanggal,
                     deskripsi=deskripsi,
-                    detail=f"Nominal di luar rentang wajar {_fmt_rp(max(bawah, 0))} – {_fmt_rp(atas)}",
+                    detail=f"Nominal di luar rentang wajar {format_rupiah(max(bawah, 0))} sampai {format_rupiah(atas)}",
                     nominal=abs(nominal),
                 ))
 
@@ -278,7 +273,7 @@ def render_anomaly_context(temuan: list[TemuanAnomali], sumber: str) -> str:
     lines.append("| Jenis | Tingkat | No. Bukti | Tanggal | Deskripsi | Detail | Nominal |")
     lines.append("|-------|---------|-----------|---------|-----------|--------|---------|")
     for item in temuan:
-        nominal = _fmt_rp(item.nominal) if item.nominal is not None else "-"
+        nominal = format_rupiah(item.nominal) if item.nominal is not None else "-"
         lines.append(
             f"| {item.jenis} | {item.tingkat} | {item.no_bukti} | {item.tanggal} | "
             f"{item.deskripsi} | {item.detail} | {nominal} |"

@@ -86,7 +86,7 @@ def test_tax_chat_mengekstrak_data_dan_menghitung(auth_client, monkeypatch):
 
 def test_tax_chat_tanpa_data_hitung_tetap_dijawab_llm(auth_client, monkeypatch):
     monkeypatch.setattr(
-        "app.routers.chatbot._extract_tax_params",
+        "app.services.konsultasi_pajak.ekstrak_parameter",
         lambda message: {"butuh_hitung": False},
     )
     monkeypatch.setattr(
@@ -102,20 +102,24 @@ def test_tax_chat_tanpa_data_hitung_tetap_dijawab_llm(auth_client, monkeypatch):
     assert body["calculation"] is None
 
 
-def test_coerce_amount_format_indonesia():
-    from app.routers.chatbot import _coerce_amount
+def test_baca_nominal_format_indonesia():
+    from app.accounting.format import baca_nominal
 
-    assert _coerce_amount("25 juta") == 25_000_000
-    assert _coerce_amount("1,5 juta") == 1_500_000
-    assert _coerce_amount("Rp 25.000.000") == 25_000_000
-    assert _coerce_amount(600_000_000) == 600_000_000
-    assert _coerce_amount(None) is None
+    assert baca_nominal("25 juta") == 25_000_000
+    assert baca_nominal("1,5 juta") == 1_500_000
+    assert baca_nominal("Rp 25.000.000") == 25_000_000
+    assert baca_nominal(600_000_000) == 600_000_000
+    assert baca_nominal(None) is None
+    assert baca_nominal("30 jt") == 30_000_000
+    assert baca_nominal("750 rb") == 750_000
+    assert baca_nominal("Rp. 25.000.000") == 25_000_000
+    assert baca_nominal("Rp 1.234.567,89") == 1_234_567.89
 
 
-def test_extract_tax_params_locally_dari_omzet():
-    from app.routers.chatbot import _extract_tax_params_locally
+def test_ekstrak_parameter_lokal_dari_omzet():
+    from app.services.konsultasi_pajak import ekstrak_parameter_lokal
 
-    params = _extract_tax_params_locally(
+    params = ekstrak_parameter_lokal(
         "Omzet saya Rp 30 juta, berapa PPh Final UMKM saya?"
     )
 
@@ -124,13 +128,20 @@ def test_extract_tax_params_locally_dari_omzet():
     assert params["omzet_bulan_ini"] == 30_000_000
 
 
+def test_nominal_di_akhir_kalimat_dan_singkatan_juta_terbaca(auth_client):
+    for pesan in ("Hitung PPh Final, omzet saya Rp 600.000.000.", "Hitung PPh final untuk omzet 600 jt"):
+        body = auth_client.post("/chatbot/tax-chat", json={"message": pesan}).json()
+        assert body["calculation"]["pph"]["pph_final_terutang"] == 500_000
+        assert "Rp600.000.000" in body["answer"]
+
+
 def test_tax_chat_tetap_menghitung_saat_llm_gagal(auth_client, monkeypatch):
     from app.llm.ollama_service import OllamaError
 
     def raise_llm(*args, **kwargs):
         raise OllamaError("kuota habis")
 
-    monkeypatch.setattr("app.routers.chatbot._extract_tax_params", raise_llm)
+    monkeypatch.setattr("app.services.konsultasi_pajak.ekstrak_parameter", raise_llm)
     monkeypatch.setattr("app.routers.chatbot.ask", raise_llm)
 
     resp = auth_client.post(
@@ -152,7 +163,7 @@ def test_tax_chat_error_llm_tanpa_perhitungan_tidak_menyebut_ollama(auth_client,
     def raise_llm(*args, **kwargs):
         raise OllamaError("kuota habis")
 
-    monkeypatch.setattr("app.routers.chatbot._extract_tax_params", raise_llm)
+    monkeypatch.setattr("app.services.konsultasi_pajak.ekstrak_parameter", raise_llm)
     monkeypatch.setattr("app.routers.chatbot.ask", raise_llm)
 
     resp = auth_client.post("/chatbot/tax-chat", json={"message": "Apa itu Coretax?"})

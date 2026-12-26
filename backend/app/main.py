@@ -29,6 +29,7 @@ from app.routers import (
     admin,
     authentication,
     chatbot,
+    chatbot_jurnal,
     dashboard,
     downloads,
     feedback,
@@ -182,6 +183,7 @@ app.include_router(spt.router)
 app.include_router(upload.router)
 app.include_router(dashboard.router)
 app.include_router(chatbot.router)
+app.include_router(chatbot_jurnal.router)
 app.include_router(downloads.router)
 app.include_router(notifications.router)
 app.include_router(feedback.router)

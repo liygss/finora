@@ -111,6 +111,6 @@ def test_ekspor_excel_memuat_empat_laporan(auth_client, catat):
     assert (laba_bersih.value, laba_bersih.number_format) == (1_250_000, "#,##0")
 
 
-@pytest.mark.parametrize("nilai, teks", [(1_250_000, "Rp 1.250.000"), (1234.5, "Rp 1.234,50"), (-2000, "Rp -2.000")])
+@pytest.mark.parametrize("nilai, teks", [(1_250_000, "Rp1.250.000"), (1234.5, "Rp1.234,50"), (-2000, "-Rp2.000")])
 def test_format_rupiah(nilai, teks):
     assert format_rupiah(nilai) == teks

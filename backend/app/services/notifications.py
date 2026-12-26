@@ -14,17 +14,12 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.accounting.dashboard_metrics import get_dashboard_summary
+from app.accounting.format import format_rupiah
 from app.config.logging import get_logger
 from app.database.models import Notification, NotificationType, User
 
 logger = get_logger(__name__)
 
-
-def _fmt_rp(value: float) -> str:
-    """Format float ke Rupiah tanpa desimal bila bulat (cth: 'Rp 1.250.000')."""
-    if value == int(value):
-        return f"Rp {value:,.0f}".replace(",", ".")
-    return f"Rp {value:,.2f}".replace(",", ".")
 
 # ---------------------------------------------------------------------------
 # Buat / simpan
@@ -162,9 +157,9 @@ def generate_monthly_summary(
         return None
 
     nama_bulan = _NAMA_BULAN.get(m, str(m))
-    pendapatan = _fmt_rp(summary.pendapatan_bulan_ini)
-    beban = _fmt_rp(summary.beban_bulan_ini)
-    laba = _fmt_rp(summary.laba_rugi_bulan_ini)
+    pendapatan = format_rupiah(summary.pendapatan_bulan_ini)
+    beban = format_rupiah(summary.beban_bulan_ini)
+    laba = format_rupiah(summary.laba_rugi_bulan_ini)
     n_tx = summary.jumlah_transaksi_bulan_ini
 
     if summary.laba_rugi_bulan_ini >= 0:
