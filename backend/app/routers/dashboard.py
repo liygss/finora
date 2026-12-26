@@ -3,12 +3,11 @@
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.accounting.dashboard_metrics import get_statistik_produk
 from app.database.database import get_db
-from app.database.models import JenisJurnal, JurnalUmum, StatusUpload, UploadedFile, User
+from app.database.models import StatusUpload, UploadedFile, User
 from app.llm.ollama_service import chat_completion
 from app.middleware.auth import require_active_user
 from app.routers.panggil_ai import panggil_ai
@@ -31,15 +30,6 @@ router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
 INSIGHT_TIMEOUT_SECONDS = 90
 
 
-def _tanggal_transaksi_terakhir(db: Session, user_id: str, upload_id: str | None) -> date:
-    query = db.query(func.max(JurnalUmum.tanggal)).filter(
-        JurnalUmum.created_by_id == user_id, JurnalUmum.jenis != JenisJurnal.PENUTUP
-    )
-    if upload_id:
-        query = query.filter(JurnalUmum.sumber_upload_id == upload_id)
-    return query.scalar() or date.today()
-
-
 def get_lingkup(
     tanggal_per: date | None = None,
     upload_id: str | None = None,
@@ -57,7 +47,7 @@ def get_lingkup(
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND, detail="File upload tidak ditemukan atau belum committed"
             )
-    tanggal = tanggal_per or _tanggal_transaksi_terakhir(db, current_user.id, upload_id)
+    tanggal = tanggal_per or layanan.tanggal_transaksi_terakhir(db, current_user.id, upload_id)
     return Lingkup(current_user.id, tanggal, upload_id)
 
 

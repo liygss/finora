@@ -170,7 +170,7 @@ class TestPenguncianPeriode:
 
 class TestUploadSkippedClosedYear:
     def test_auto_jurnal_lewati_baris_tahun_ditutup(self, auth_client, db):
-        from app.services.ingestion.csv_to_jurnal import auto_journal_from_dataframe
+        from app.services.ingestion.jurnal_dari_tabel import susun_jurnal
 
         user = _get_user(db)
         _seed_akun(db, user)
@@ -192,8 +192,8 @@ class TestUploadSkippedClosedYear:
             "debit": [0.0, 0.0],
             "kredit": [1_000_000.0, 2_000_000.0],
         })
-        jumlah, warnings = auto_journal_from_dataframe(db, df, uploaded.id, user.id, "test")
-        assert jumlah == 1  # hanya baris 2026 yang dibuat
+        jurnal, warnings = susun_jurnal(db, df, uploaded)
+        assert [j.tanggal for j in jurnal] == [date(2026, 3, 1)]
         assert any("sudah ditutup" in w for w in warnings)
 
 

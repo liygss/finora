@@ -164,12 +164,12 @@ def test_pesan_error_tidak_membocorkan_path_internal(auth_client, db, monkeypatc
 # ---------------------------------------------------------------------------
 def test_upload_simpan_bytes_walau_disk_tidak_writable(auth_client, db, monkeypatch):
     """Gagal tulis disk tidak lagi membatalkan upload."""
-    from app.routers import upload as upload_router
+    from app.services import unggahan
 
     def _gagal_tulis(*a, **k):
         raise OSError(28, "No space left on device")
 
-    monkeypatch.setattr(upload_router, "resolve_writable_dir", _gagal_tulis)
+    monkeypatch.setattr(unggahan, "resolve_writable_dir", _gagal_tulis)
     files = {"file": ("trx.csv", io.BytesIO(CSV_TRANSAKSI), "text/csv")}
     resp = auth_client.post("/upload/file", files=files)
 

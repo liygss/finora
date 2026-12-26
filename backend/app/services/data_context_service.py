@@ -1,491 +1,338 @@
-"""
-Data Context Service — mendeteksi intent pertanyaan user dan mengambil
-data keuangan relevan dari database (PostgreSQL) untuk diberikan sebagai
-konteks tambahan ke LLM.
+"""Kumpulkan data keuangan pengguna yang relevan dengan pertanyaannya, sebagai konteks untuk LLM."""
 
-Pendekatan hybrid:
-  - Pertanyaan pengetahuan (SAK EMKM, pajak) → RAG Qdrant
-  - Pertanyaan data keuangan sendiri → service ini
-  - Keduanya digabung di prompt builder
-"""
-
+import re
 from collections import defaultdict
-from datetime import date, datetime
+from collections.abc import Callable
 
-from sqlalchemy import func
-from sqlalchemy.orm import Session
+import pandas as pd
+from sqlalchemy.orm import Session, selectinload
 
 from app.accounting.akun import list_all_akun_aktif
-from app.accounting.format import format_rupiah
+from app.accounting.anomaly_detection import detect_from_journals, detect_from_table, render_anomaly_context
+from app.accounting.buku_besar import get_buku_besar
+from app.accounting.format import format_rupiah, format_tanggal
+from app.accounting.laporan_laba_rugi import BarisLaporan, get_laporan_laba_rugi
+from app.accounting.laporan_posisi_keuangan import get_laporan_posisi_keuangan
+from app.accounting.neraca_saldo import get_neraca_saldo
 from app.config.logging import get_logger
-from app.database.models import (
-    ChatSession,
-    JurnalDetail,
-    JurnalUmum,
-    UploadedFile,
-    User,
-)
+from app.database.models import JurnalDetail, JurnalUmum, StatusUpload, UploadedFile
+from app.services.dashboard import Lingkup, ringkasan, tanggal_transaksi_terakhir
+from app.services.ingestion.file_loader import FileTidakTerbaca
+from app.services.ingestion.ingestion_pipeline import ambil_tabel_transaksi, baca_unggahan
 
 logger = get_logger(__name__)
 
+BELUM_DISIMPAN = {StatusUpload.STAGED, StatusUpload.FAILED}
 
-# ---------------------------------------------------------------------------
-# Intent detection — keyword-based (cukup untuk MVP, bisa upgrade ke LLM)
-# ---------------------------------------------------------------------------
-
-# Keywords → intent mapping
-_INTENT_PATTERNS: dict[str, list[str]] = {
-    "laba_rugi": [
-        "laba rugi", "laba/rugi", "laba bersih", "laba kotor",
-        "pendapatan bersih", "untung", "rugi", "profit",
+KATA_KUNCI: dict[str, tuple[str, ...]] = {
+    "laba_rugi": (
+        "laba rugi", "laba/rugi", "laba bersih", "laba kotor", "pendapatan bersih", "untung", "rugi", "profit",
         "income statement", "laporan laba",
-    ],
-    "posisi_keuangan": [
-        "posisi keuangan", "balance sheet", "neraca",
-        "total aset", "total liabilitas", "total modal",
-        "harta", "kewajiban", "ekuitas",
-    ],
-    "neraca_saldo": [
-        "neraca saldo", "trial balance", "saldo akun",
-        "saldo debit", "saldo kredit",
-    ],
-    "dashboard": [
-        "ringkasan", "summary", "kas", "bank",
-        "saldo kas", "saldo bank", "total kas",
-        "berapa uang", "uang tersisa",
-    ],
-    "jurnal": [
-        "jurnal", "transaksi", "entry", "bukti",
-        "catatan transaksi", "riwayat transaksi",
-        "transaksi terakhir", "transaksi terbaru",
-    ],
-    "buku_besar": [
-        "buku besar", "general ledger", "ledger",
-        "riwayat akun", "pergerakan akun",
-    ],
-    "upload_summary": [
-        "file yang diupload", "data yang diupload", "file upload",
-        "csv", "xlsx", "data transaksi",
-    ],
-    "anomali": [
-        "data anomali", "anomali data", "anomali transaksi", "transaksi anomali",
-        "yang anomali", "ada anomali", "transaksi tidak wajar", "nominal tidak wajar",
-        "transaksi kembar", "duplikat transaksi", "data duplikat",
+    ),
+    "posisi_keuangan": (
+        "posisi keuangan", "balance sheet", "neraca", "total aset", "total liabilitas", "total modal", "harta",
+        "kewajiban", "ekuitas",
+    ),
+    "neraca_saldo": ("neraca saldo", "trial balance", "saldo akun", "saldo debit", "saldo kredit"),
+    "dashboard": (
+        "ringkasan", "summary", "kas", "bank", "saldo kas", "saldo bank", "total kas", "berapa uang", "uang tersisa",
+    ),
+    "jurnal": (
+        "jurnal", "transaksi", "entry", "bukti", "catatan transaksi", "riwayat transaksi", "transaksi terakhir",
+        "transaksi terbaru",
+    ),
+    "buku_besar": ("buku besar", "general ledger", "ledger", "riwayat akun", "pergerakan akun"),
+    "upload_summary": (
+        "file yang diupload", "data yang diupload", "file upload", "csv", "xlsx", "data transaksi",
+    ),
+    "anomali": (
+        "data anomali", "anomali data", "anomali transaksi", "transaksi anomali", "yang anomali", "ada anomali",
+        "transaksi tidak wajar", "nominal tidak wajar", "transaksi kembar", "duplikat transaksi", "data duplikat",
         "nominal mencolok", "data mencurigakan",
-    ],
+    ),
 }
 
 
 def _detect_intent(question: str) -> list[str]:
-    """Deteksi intent dari pertanyaan user. Mengembalikan list intent yang cocok."""
-    lowered = question.lower()
-    detected = []
-    for intent, keywords in _INTENT_PATTERNS.items():
-        if any(kw in lowered for kw in keywords):
-            detected.append(intent)
-    return detected
+    pertanyaan = question.lower()
+    return [topik for topik, kata in KATA_KUNCI.items() if any(k in pertanyaan for k in kata)]
 
 
-# ---------------------------------------------------------------------------
-# Financial data fetchers
-# ---------------------------------------------------------------------------
-
-def _analyze_staged_file(uploaded_file) -> str | None:
-    """Analisis file STAGED dari file mentah (belum di-commit ke jurnal)."""
-    try:
-        from app.services.ingestion.file_loader import load_file
-
-        # Bytes dari database dulu: di serverless file di disk sudah hilang.
-        source = uploaded_file.file_bytes or uploaded_file.stored_path
-        if not source:
-            return None
-
-        doc = load_file(source, uploaded_file.file_type)
-        df = doc.get_transaction_dataframe()
-        if df is None or df.empty:
-            return None
-
-        lines = [
-            f"## Analisis File (Data Belum Disimpan): {uploaded_file.original_filename}",
-            f"**Tipe:** {uploaded_file.file_type.upper()} | **Status:** {uploaded_file.status.value} (belum di-commit ke jurnal)",
-            f"**Ukuran:** {uploaded_file.file_size_bytes / 1024:.1f} KB | **Diupload:** {uploaded_file.created_at.strftime('%d %b %Y %H:%M')}",
-            "",
-            "### Info Data",
-            f"- **Jumlah baris:** {len(df)}",
-        ]
-
-        if len(df.columns) > 0:
-            lines.append(f"- **Kolom:** {', '.join(str(c) for c in df.columns[:15])}")
-
-        # Coba deteksi kolom angka
-        numeric_cols = df.select_dtypes(include='number').columns.tolist()
-        if numeric_cols:
-            total = df[numeric_cols].sum().sum()
-            lines.append(f"- **Total nilai (approx):** {format_rupiah(float(total))}")
-
-        lines.append("")
-        lines.append("**Catatan:** Data ini belum disimpan ke jurnal. Ketik 'simpan' atau 'masukkan ke jurnal' untuk mengonfirmasi.")
-        return "\n".join(lines)
-
-    except Exception as exc:
-        logger.warning("Gagal analisis file STAGED '%s': %s", uploaded_file.original_filename, exc)
-        return None
+def _rupiah_atau_strip(nilai: float) -> str:
+    return format_rupiah(nilai) if nilai > 0 else "-"
 
 
-def _analyze_committed_journals(uploaded_file, jurnals, db) -> str | None:
-    """Analisis upload dari jurnal yang sudah ter-commit (original logic)."""
+def _bagian(judul: str, baris: list[BarisLaporan], label_total: str, total: float) -> list[str]:
+    if not baris:
+        return []
+    return [
+        f"### {judul}",
+        *(f"- {b.nama_akun}: {format_rupiah(b.nilai)}" for b in baris),
+        f"**{label_total}: {format_rupiah(total)}**",
+    ]
 
 
-def _get_laba_rugi_context(db: Session, tanggal_per: date | None = None, user_id: str | None = None) -> str:
-    from app.accounting.laporan_laba_rugi import get_laporan_laba_rugi
-    lr = get_laporan_laba_rugi(db, tanggal_per, user_id=user_id)
-    lines = ["## Laporan Laba Rugi"]
-    if lr.pendapatan:
-        lines.append("### Pendapatan")
-        for b in lr.pendapatan:
-            lines.append(f"- {b.nama_akun}: {format_rupiah(b.nilai)}")
-        lines.append(f"**Total Pendapatan: {format_rupiah(lr.total_pendapatan)}**")
-    if lr.hpp:
-        lines.append("### HPP (Beban Pokok Penjualan)")
-        for b in lr.hpp:
-            lines.append(f"- {b.nama_akun}: {format_rupiah(b.nilai)}")
-        lines.append(f"**Total HPP: {format_rupiah(lr.total_hpp)}**")
-    if lr.beban_operasional:
-        lines.append("### Beban Operasional")
-        for b in lr.beban_operasional:
-            lines.append(f"- {b.nama_akun}: {format_rupiah(b.nilai)}")
-        lines.append(f"**Total Beban Operasional: {format_rupiah(lr.total_beban_operasional)}**")
-    lines.append(f"\n**Laba Kotor: {format_rupiah(lr.laba_kotor)}**")
-    lines.append(f"**Laba Bersih: {format_rupiah(lr.laba_bersih)}**")
-    return "\n".join(lines)
+def _baris_jurnal(jurnal: JurnalUmum) -> list[str]:
+    return [
+        f"\n### {jurnal.no_bukti}, {jurnal.tanggal}",
+        f"Deskripsi: {jurnal.deskripsi}",
+        *(
+            f"- {d.akun.nama_akun}: {'Debit' if d.debit > 0 else 'Kredit'} {format_rupiah(float(d.debit or d.kredit))}"
+            for d in jurnal.detail
+        ),
+    ]
 
 
-def _get_posisi_keuangan_context(db: Session, tanggal_per: date | None = None, user_id: str | None = None) -> str:
-    from app.accounting.laporan_posisi_keuangan import get_laporan_posisi_keuangan
-    pk = get_laporan_posisi_keuangan(db, tanggal_per, user_id=user_id)
-    lines = ["## Laporan Posisi Keuangan (Neraca)"]
-    if pk.aset:
-        lines.append("### Aset")
-        for b in pk.aset:
-            lines.append(f"- {b.nama_akun}: {format_rupiah(b.nilai)}")
-        lines.append(f"**Total Aset: {format_rupiah(pk.total_aset)}**")
-    if pk.liabilitas:
-        lines.append("### Liabilitas")
-        for b in pk.liabilitas:
-            lines.append(f"- {b.nama_akun}: {format_rupiah(b.nilai)}")
-        lines.append(f"**Total Liabilitas: {format_rupiah(pk.total_liabilitas)}**")
-    if pk.modal:
-        lines.append("### Modal")
-        for b in pk.modal:
-            lines.append(f"- {b.nama_akun}: {format_rupiah(b.nilai)}")
-        lines.append(f"Laba/Rugi Berjalan: {format_rupiah(pk.laba_rugi_berjalan)}")
-        lines.append(f"**Total Modal: {format_rupiah(pk.total_modal)}**")
-    lines.append(f"\nApakah Balance: {'Ya' if pk.is_balance else 'Tidak'}")
-    return "\n".join(lines)
+def _laba_rugi(db: Session, lingkup: Lingkup, _pertanyaan: str) -> str:
+    awal_tahun = lingkup.tanggal_per.replace(month=1, day=1)
+    laporan = get_laporan_laba_rugi(
+        db, user_id=lingkup.user_id, tanggal_mulai=awal_tahun, tanggal_akhir=lingkup.tanggal_per
+    )
+    return "\n".join([
+        "## Laporan Laba Rugi",
+        f"Periode: {format_tanggal(awal_tahun)} sampai {format_tanggal(lingkup.tanggal_per)}",
+        *_bagian("Pendapatan", laporan.pendapatan, "Total Pendapatan", laporan.total_pendapatan),
+        *_bagian("HPP (Beban Pokok Penjualan)", laporan.hpp, "Total HPP", laporan.total_hpp),
+        *_bagian(
+            "Beban Operasional", laporan.beban_operasional, "Total Beban Operasional", laporan.total_beban_operasional
+        ),
+        f"\n**Laba Kotor: {format_rupiah(laporan.laba_kotor)}**",
+        f"**Laba Bersih: {format_rupiah(laporan.laba_bersih)}**",
+    ])
 
 
-def _get_neraca_saldo_context(db: Session, tanggal_per: date | None = None, user_id: str | None = None) -> str:
-    from app.accounting.neraca_saldo import get_neraca_saldo
-    ns = get_neraca_saldo(db, tanggal_per, user_id=user_id)
-    lines = ["## Neraca Saldo"]
-    lines.append(f"Per: {ns.tanggal_per or 'Sekarang'}")
-    lines.append("")
-    lines.append("| Nama Akun | Debit | Kredit |")
-    lines.append("|-----------|-------|--------|")
-    for b in ns.baris:
-        d = format_rupiah(b.debit) if b.debit > 0 else "-"
-        k = format_rupiah(b.kredit) if b.kredit > 0 else "-"
-        lines.append(f"| {b.nama_akun} | {d} | {k} |")
-    lines.append(f"\n**Total Debit: {format_rupiah(ns.total_debit)}**")
-    lines.append(f"**Total Kredit: {format_rupiah(ns.total_kredit)}**")
-    lines.append(f"Balance: {'Ya' if ns.is_balance else 'Tidak'}")
-    return "\n".join(lines)
+def _posisi_keuangan(db: Session, lingkup: Lingkup, _pertanyaan: str) -> str:
+    laporan = get_laporan_posisi_keuangan(db, lingkup.tanggal_per, user_id=lingkup.user_id)
+    return "\n".join([
+        "## Laporan Posisi Keuangan (Neraca)",
+        f"Per: {format_tanggal(lingkup.tanggal_per)}",
+        *_bagian("Aset", laporan.aset, "Total Aset", laporan.total_aset),
+        *_bagian("Liabilitas", laporan.liabilitas, "Total Liabilitas", laporan.total_liabilitas),
+        "### Modal",
+        *(f"- {b.nama_akun}: {format_rupiah(b.nilai)}" for b in laporan.modal),
+        f"- Laba/Rugi Berjalan: {format_rupiah(laporan.laba_rugi_berjalan)}",
+        f"**Total Modal: {format_rupiah(laporan.total_modal)}**",
+        f"\nSeimbang: {'Ya' if laporan.is_balance else 'Tidak'}",
+    ])
 
 
-def _get_dashboard_context(db: Session, tanggal_per: date | None = None, user_id: str | None = None) -> str:
-    from app.accounting.dashboard_metrics import get_dashboard_summary
-    ds = get_dashboard_summary(db, tanggal_per, user_id=user_id)
-    lines = ["## Ringkasan Keuangan (Dashboard)"]
-    lines.append(f"Per: {ds.tanggal_per}")
-    lines.append(f"- Saldo Kas: {format_rupiah(ds.saldo_kas)}")
-    lines.append(f"- Saldo Bank: {format_rupiah(ds.saldo_bank)}")
-    lines.append(f"- Total Kas & Bank: {format_rupiah(ds.total_kas_dan_bank)}")
-    lines.append(f"- Pendapatan Bulan Ini: {format_rupiah(ds.pendapatan_bulan_ini)}")
-    lines.append(f"- Beban Bulan Ini: {format_rupiah(ds.beban_bulan_ini)}")
-    lines.append(f"- Laba/Rugi Bulan Ini: {format_rupiah(ds.laba_rugi_bulan_ini)}")
-    lines.append(f"- Total Pendapatan Tahun Berjalan: {format_rupiah(ds.total_pendapatan_tahun_berjalan)}")
-    lines.append(f"- Total Beban Tahun Berjalan: {format_rupiah(ds.total_beban_tahun_berjalan)}")
-    lines.append(f"- Laba/Rugi Tahun Berjalan: {format_rupiah(ds.laba_rugi_tahun_berjalan)}")
-    lines.append(f"- Jumlah Transaksi Bulan Ini: {ds.jumlah_transaksi_bulan_ini}")
-    return "\n".join(lines)
+def _neraca_saldo(db: Session, lingkup: Lingkup, _pertanyaan: str) -> str:
+    neraca = get_neraca_saldo(db, lingkup.tanggal_per, user_id=lingkup.user_id)
+    return "\n".join([
+        "## Neraca Saldo",
+        f"Per: {format_tanggal(lingkup.tanggal_per)}",
+        "",
+        "| Nama Akun | Debit | Kredit |",
+        "|-----------|-------|--------|",
+        *(f"| {b.nama_akun} | {_rupiah_atau_strip(b.debit)} | {_rupiah_atau_strip(b.kredit)} |" for b in neraca.baris),
+        f"\n**Total Debit: {format_rupiah(neraca.total_debit)}**",
+        f"**Total Kredit: {format_rupiah(neraca.total_kredit)}**",
+        f"Seimbang: {'Ya' if neraca.is_balance else 'Tidak'}",
+    ])
 
 
-def _get_jurnal_context(db: Session, user_id: str, limit: int = 10) -> str:
-    """Ambil jurnal terakhir milik user."""
-    jurnals = (
+def _dashboard(db: Session, lingkup: Lingkup, _pertanyaan: str) -> str:
+    data = ringkasan(db, lingkup)
+    return "\n".join([
+        "## Ringkasan Keuangan (Dashboard)",
+        f"Per: {format_tanggal(lingkup.tanggal_per)}",
+        f"- Saldo Kas: {format_rupiah(data.saldo_kas)}",
+        f"- Saldo Bank: {format_rupiah(data.saldo_bank)}",
+        f"- Total Kas & Bank: {format_rupiah(data.total_kas_dan_bank)}",
+        f"- Pendapatan Bulan Ini: {format_rupiah(data.pendapatan_bulan_ini)}",
+        f"- Beban Bulan Ini: {format_rupiah(data.beban_bulan_ini)}",
+        f"- Laba/Rugi Bulan Ini: {format_rupiah(data.laba_rugi_bulan_ini)}",
+        f"- Total Pendapatan Tahun Berjalan: {format_rupiah(data.total_pendapatan_tahun_berjalan)}",
+        f"- Total Beban Tahun Berjalan: {format_rupiah(data.total_beban_tahun_berjalan)}",
+        f"- Laba/Rugi Tahun Berjalan: {format_rupiah(data.laba_rugi_tahun_berjalan)}",
+        f"- Jumlah Transaksi Bulan Ini: {data.jumlah_transaksi_bulan_ini}",
+    ])
+
+
+def _jurnal_terakhir(db: Session, lingkup: Lingkup, _pertanyaan: str) -> str:
+    jurnal = (
         db.query(JurnalUmum)
-        .filter(JurnalUmum.created_by_id == user_id)
+        .filter(JurnalUmum.created_by_id == lingkup.user_id)
         .order_by(JurnalUmum.tanggal.desc(), JurnalUmum.created_at.desc())
-        .limit(limit)
+        .limit(10)
         .all()
     )
-    if not jurnals:
+    if not jurnal:
         return "## Data Jurnal\nTidak ada data jurnal yang tersedia."
-    lines = [f"## {len(jurnals)} Transaksi Terakhir"]
-    for j in jurnals:
-        lines.append(f"\n### {j.no_bukti} — {j.tanggal}")
-        lines.append(f"Deskripsi: {j.deskripsi}")
-        for d in j.detail:
-            side = "Debit" if d.debit > 0 else "Kredit"
-            val = d.debit if d.debit > 0 else d.kredit
-            lines.append(f"- {d.akun.nama_akun}: {side} {format_rupiah(float(val))}")
-    return "\n".join(lines)
+    return "\n".join([f"## {len(jurnal)} Transaksi Terakhir", *(b for j in jurnal for b in _baris_jurnal(j))])
 
 
-def _get_buku_besar_context(db: Session, user_id: str, question: str) -> str:
-    """Ambil buku besar untuk akun yang disebut di pertanyaan (jika ada)."""
-    from app.accounting.buku_besar import get_buku_besar
+def _buku_besar(db: Session, lingkup: Lingkup, pertanyaan: str) -> str:
+    """Buku besar akun yang kode atau namanya disebut di pertanyaan; kalau tidak ada, daftar akun."""
+    daftar_akun = list_all_akun_aktif(db, lingkup.user_id)
+    teks = pertanyaan.lower()
+    # Nama terpanjang didahulukan supaya "Kas Kecil" tidak terbaca sebagai "Kas".
+    disebut = [
+        akun
+        for akun in sorted(daftar_akun, key=lambda akun: len(akun.nama_akun), reverse=True)
+        if akun.kode_akun in teks or re.search(rf"\b{re.escape(akun.nama_akun.lower())}\b", teks)
+    ]
+    if not disebut:
+        return "\n".join([
+            "## Daftar Akun Aktif",
+            *(f"- {akun.kode_akun} {akun.nama_akun} ({akun.kategori.value})" for akun in daftar_akun),
+            "\nUntuk melihat buku besar akun tertentu, sebutkan nama atau kode akunnya.",
+        ])
 
-    # Coba deteksi kode akun dari pertanyaan (format: X-XXXX)
-    import re
-    kode_match = re.search(r'\b(\d-\d{3,4})\b', question)
-    if kode_match:
-        kode = kode_match.group(1)
-        try:
-            bb = get_buku_besar(db, kode, user_id=user_id)
-            lines = [f"## Buku Besar — {bb.nama_akun}"]
-            lines.append(f"Saldo Awal: {format_rupiah(bb.saldo_awal)}")
-            for baris in bb.baris:
-                d = format_rupiah(baris.debit) if baris.debit > 0 else "-"
-                k = format_rupiah(baris.kredit) if baris.kredit > 0 else "-"
-                lines.append(f"- {baris.tanggal} | {baris.no_bukti} | {baris.deskripsi} | D: {d} | K: {k} | Saldo: {format_rupiah(baris.saldo_berjalan)}")
-            lines.append(f"\n**Saldo Akhir: {format_rupiah(bb.saldo_akhir)}**")
-            return "\n".join(lines)
-        except ValueError:
-            pass
-
-    # Fallback: tampilkan daftar akun aktif
-    akun_list = list_all_akun_aktif(db, user_id)
-    lines = ["## Daftar Akun Aktif (Chart of Accounts)"]
-    for a in akun_list:
-        lines.append(f"- {a.nama_akun} ({a.kategori.value})")
-    lines.append("\nUntuk melihat buku besar akun tertentu, sebutkan nama akunnya.")
-    return "\n".join(lines)
+    buku = get_buku_besar(db, disebut[0].kode_akun, lingkup.user_id)
+    return "\n".join([
+        f"## Buku Besar {buku.nama_akun}",
+        f"Saldo Awal: {format_rupiah(buku.saldo_awal)}",
+        *(
+            f"- {b.tanggal} | {b.no_bukti} | {b.deskripsi} | D: {_rupiah_atau_strip(b.debit)}"
+            f" | K: {_rupiah_atau_strip(b.kredit)} | Saldo: {format_rupiah(b.saldo_berjalan)}"
+            for b in buku.baris
+        ),
+        f"\n**Saldo Akhir: {format_rupiah(buku.saldo_akhir)}**",
+    ])
 
 
-def _get_upload_summary_context(db: Session, user_id: str) -> str:
-    """Ringkasan file yang sudah diupload user."""
-    files = (
+def _daftar_unggahan(db: Session, lingkup: Lingkup, _pertanyaan: str) -> str:
+    berkas = (
         db.query(UploadedFile)
-        .filter(UploadedFile.uploaded_by_id == user_id)
+        .filter(UploadedFile.uploaded_by_id == lingkup.user_id)
         .order_by(UploadedFile.created_at.desc())
         .limit(20)
         .all()
     )
-    if not files:
+    if not berkas:
         return "## File Upload\nTidak ada file yang diupload."
-    lines = [f"## {len(files)} File yang Diupload"]
-    for f in files:
-        status = f.status.value if f.status else "UNKNOWN"
-        size_kb = f.file_size_bytes / 1024
-        lines.append(f"- {f.original_filename} ({f.file_type.upper()}, {size_kb:.1f} KB) — Status: {status}")
-    return "\n".join(lines)
+    return "\n".join([
+        f"## {len(berkas)} File yang Diupload",
+        *(
+            f"- {f.original_filename} ({f.file_type.upper()}, {f.file_size_bytes / 1024:.1f} KB), status: {f.status.value}"
+            for f in berkas
+        ),
+    ])
 
 
-def _get_anomali_context(db: Session, user_id: str, upload_id: str | None = None) -> str:
-    from app.accounting.anomaly_detection import (
-        detect_from_journals,
-        detect_from_staged_file,
-        render_anomaly_context,
-    )
-
-    if upload_id:
-        upload = (
-            db.query(UploadedFile)
-            .filter(UploadedFile.id == upload_id, UploadedFile.uploaded_by_id == user_id)
-            .first()
-        )
-        if upload:
-            temuan = detect_from_journals(db, user_id, upload_id=upload_id)
-            if temuan:
-                return render_anomaly_context(
-                    temuan, f"file {upload.original_filename} (jurnal yang sudah tersimpan)"
-                )
-            temuan = detect_from_staged_file(upload)
-            return render_anomaly_context(
-                temuan, f"file {upload.original_filename} (belum di-commit ke jurnal)"
-            )
-
-    temuan = detect_from_journals(db, user_id)
-    return render_anomaly_context(temuan, "jurnal tersimpan milik pengguna")
+def _anomali(db: Session, lingkup: Lingkup, _pertanyaan: str) -> str:
+    berkas = _unggahan_milik(db, lingkup)
+    if berkas is None:
+        return render_anomaly_context(detect_from_journals(db, lingkup.user_id), "jurnal tersimpan milik pengguna")
+    temuan = detect_from_journals(db, lingkup.user_id, upload_id=berkas.id)
+    if temuan:
+        return render_anomaly_context(temuan, f"file {berkas.original_filename} (jurnal yang sudah tersimpan)")
+    tabel = _tabel_unggahan(berkas) if berkas.status in BELUM_DISIMPAN else None
+    temuan = [] if tabel is None else detect_from_table(tabel, berkas.original_filename)
+    return render_anomaly_context(temuan, f"file {berkas.original_filename}")
 
 
-def get_upload_analysis_context(db: Session, user_id: str, upload_id: str) -> str | None:
-    """
-    Analisis mendalam dari file upload tertentu.
-    Saat status STAGED (belum commit), baca dari file mentah.
-    Saat status POSTED, baca dari jurnal yang sudah ter-commit.
-    """
-    uploaded_file = (
+def _unggahan_milik(db: Session, lingkup: Lingkup) -> UploadedFile | None:
+    if not lingkup.upload_id:
+        return None
+    return (
         db.query(UploadedFile)
-        .filter(UploadedFile.id == upload_id, UploadedFile.uploaded_by_id == user_id)
+        .filter(UploadedFile.id == lingkup.upload_id, UploadedFile.uploaded_by_id == lingkup.user_id)
         .first()
     )
-    if not uploaded_file:
-        return None
-
-    jurnals = (
-        db.query(JurnalUmum)
-        .filter(JurnalUmum.sumber_upload_id == upload_id)
-        .order_by(JurnalUmum.tanggal.asc())
-        .all()
-    )
-
-    # --- STAGED: baca dari file mentah ---
-    if not jurnals:
-        return _analyze_staged_file(uploaded_file)
-
-    # --- POSTED: baca dari jurnal yang sudah commit (original logic) ---
-    return _analyze_committed_journals(uploaded_file, jurnals, db)
 
 
-def _analyze_committed_journals(uploaded_file, jurnals, db) -> str | None:
-    """Analisis upload dari jurnal yang sudah ter-commit."""
-    jurnal_ids = [j.id for j in jurnals]
-    all_details = db.query(JurnalDetail).filter(JurnalDetail.jurnal_id.in_(jurnal_ids)).all()
-
-    total_debit = 0.0
-    total_kredit = 0.0
-    akun_summary: dict[str, dict] = defaultdict(lambda: {"debit": 0.0, "kredit": 0.0, "count": 0})
-
-    for d in all_details:
-        val_d = float(d.debit or 0)
-        val_k = float(d.kredit or 0)
-        total_debit += val_d
-        total_kredit += val_k
-        nama = d.akun.nama_akun if d.akun else "Unknown"
-        akun_summary[nama]["debit"] += val_d
-        akun_summary[nama]["kredit"] += val_k
-        akun_summary[nama]["count"] += 1
-
-    lines = [
-        f"## Analisis File: {uploaded_file.original_filename}",
-        f"**Tipe:** {uploaded_file.file_type.upper()} | **Status:** {uploaded_file.status.value}",
-        f"**Ukuran:** {uploaded_file.file_size_bytes / 1024:.1f} KB | **Diupload:** {uploaded_file.created_at.strftime('%d %b %Y %H:%M')}",
-        "",
-        "### Ringkasan Transaksi",
-        f"- **Jumlah Jurnal:** {len(jurnals)}",
-        f"- **Total Transaksi (Detail):** {len(all_details)}",
-        f"- **Total Debit:** {format_rupiah(total_debit)}",
-        f"- **Total Kredit:** {format_rupiah(total_kredit)}",
+def _judul_berkas(judul: str, berkas: UploadedFile) -> list[str]:
+    return [
+        f"## {judul}: {berkas.original_filename}",
+        f"**Tipe:** {berkas.file_type.upper()} | **Status:** {berkas.status.value}",
+        f"**Ukuran:** {berkas.file_size_bytes / 1024:.1f} KB | **Diupload:** {format_tanggal(berkas.created_at)}",
         "",
     ]
 
-    if akun_summary:
-        lines.append("### Breakdown per Akun")
-        lines.append("| Nama Akun | Debit | Kredit | Frekuensi |")
-        lines.append("|-----------|-------|--------|-----------|")
-        sorted_akun = sorted(akun_summary.items(), key=lambda x: x[1]["debit"] + x[1]["kredit"], reverse=True)
-        for nama, data in sorted_akun:
-            d = format_rupiah(data["debit"]) if data["debit"] > 0 else "-"
-            k = format_rupiah(data["kredit"]) if data["kredit"] > 0 else "-"
-            lines.append(f"| {nama} | {d} | {k} | {data['count']}x |")
-        lines.append("")
 
-    # Sampling pintar: 5 pertama + 5 terakhir + 10 terbesar (dedupe)
-    MAX_SAMPLE = 20
-    first_5 = jurnals[:5]
-    last_5 = jurnals[-5:] if len(jurnals) > 5 else []
-    # Top 10 by total value (debit + kredit dari detail)
-    jurnals_with_value = []
-    j_ids_all = [j.id for j in jurnals]
-    details_all = db.query(JurnalDetail).filter(JurnalDetail.jurnal_id.in_(j_ids_all)).all()
-    jurnal_total_map: dict[str, float] = defaultdict(float)
-    for d in details_all:
-        jurnal_total_map[d.jurnal_id] += float(d.debit or 0) + float(d.kredit or 0)
-    for j in jurnals:
-        jurnals_with_value.append((j, jurnal_total_map.get(j.id, 0)))
-    top_10 = [j for j, _ in sorted(jurnals_with_value, key=lambda x: x[1], reverse=True)[:10]]
+def _tabel_unggahan(berkas: UploadedFile) -> pd.DataFrame | None:
+    try:
+        return ambil_tabel_transaksi(baca_unggahan(berkas))
+    except (FileTidakTerbaca, OSError) as exc:
+        logger.warning("File '%s' tidak terbaca untuk konteks asisten: %s", berkas.original_filename, exc)
+        return None
 
-    seen_ids = set()
-    sampled = []
-    for j in first_5 + top_10 + last_5:
-        if j.id not in seen_ids:
-            seen_ids.add(j.id)
-            sampled.append(j)
 
-    sample_label = f"{len(jurnals)} total"
-    if len(jurnals) > len(sampled):
-        sample_label += f", menampilkan {len(sampled)} representatif (5 pertama + 10 terbesar + 5 terakhir)"
-    else:
-        sample_label += ", menampilkan semua"
+def _isi_belum_disimpan(berkas: UploadedFile) -> str | None:
+    tabel = _tabel_unggahan(berkas)
+    if tabel is None:
+        return None
+    contoh = tabel.head(10).astype(str)
+    return "\n".join([
+        *_judul_berkas("Analisis File (belum disimpan ke jurnal)", berkas),
+        f"- **Jumlah baris:** {len(tabel)}",
+        f"- **Kolom:** {', '.join(str(kolom) for kolom in tabel.columns[:15])}",
+        "",
+        f"### {len(contoh)} baris pertama",
+        *(f"- {' | '.join(baris)}" for baris in contoh.itertuples(index=False, name=None)),
+        "",
+        "**Catatan:** Data ini belum disimpan ke jurnal. Pengguna bisa meninjau dan menyimpannya di halaman Upload.",
+    ])
 
-    lines.append(f"\n### Daftar Transaksi ({sample_label})")
-    for j in sampled:
-        lines.append(f"\n**{j.no_bukti}** — {j.tanggal} | {j.deskripsi}")
+
+def _isi_sudah_disimpan(berkas: UploadedFile, jurnal: list[JurnalUmum]) -> str:
+    per_akun: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0, 0])
+    nilai_jurnal: dict[str, float] = {}
+    for j in jurnal:
         for d in j.detail:
-            side = "Debit" if d.debit > 0 else "Kredit"
-            val = d.debit if d.debit > 0 else d.kredit
-            nama_akun = d.akun.nama_akun if d.akun else "Unknown"
-            lines.append(f"  - {side}: {nama_akun} {format_rupiah(float(val))}")
+            total = per_akun[d.akun.nama_akun]
+            total[0] += float(d.debit)
+            total[1] += float(d.kredit)
+            total[2] += 1
+        nilai_jurnal[j.id] = sum(float(d.debit) for d in j.detail)
 
-    return "\n".join(lines)
+    terbesar = sorted(jurnal, key=lambda j: nilai_jurnal[j.id], reverse=True)[:10]
+    contoh = {j.id: j for j in jurnal[:5] + terbesar + jurnal[-5:]}
+    cakupan = "semua" if len(contoh) == len(jurnal) else "5 pertama, 10 terbesar, dan 5 terakhir"
+    akun_terbesar = sorted(per_akun.items(), key=lambda item: item[1][0] + item[1][1], reverse=True)
+    return "\n".join([
+        *_judul_berkas("Analisis File", berkas),
+        "### Ringkasan Transaksi",
+        f"- **Jumlah Jurnal:** {len(jurnal)}",
+        f"- **Total Debit:** {format_rupiah(sum(debit for debit, _, _ in per_akun.values()))}",
+        f"- **Total Kredit:** {format_rupiah(sum(kredit for _, kredit, _ in per_akun.values()))}",
+        "",
+        "### Rincian per Akun",
+        "| Nama Akun | Debit | Kredit | Frekuensi |",
+        "|-----------|-------|--------|-----------|",
+        *(
+            f"| {nama} | {_rupiah_atau_strip(debit)} | {_rupiah_atau_strip(kredit)} | {jumlah}x |"
+            for nama, (debit, kredit, jumlah) in akun_terbesar
+        ),
+        "",
+        f"### Daftar Transaksi ({len(jurnal)} total, ditampilkan {cakupan})",
+        *(b for j in contoh.values() for b in _baris_jurnal(j)),
+    ])
 
 
-# ---------------------------------------------------------------------------
-# Main entry point
-# ---------------------------------------------------------------------------
-
-def get_financial_context(
-    db: Session,
-    user_id: str,
-    question: str,
-    upload_id: str | None = None,
-) -> str | None:
-    """
-    Deteksi intent pertanyaan dan kumpulkan data keuangan relevan.
-    Mengembalikan string context atau None jika tidak ada data relevan.
-
-    upload_id: jika disertakan, sertakan analisis mendalam file tersebut.
-    """
-    intents = _detect_intent(question)
-    context_parts = []
-
-    if upload_id:
-        try:
-            upload_ctx = get_upload_analysis_context(db, user_id, upload_id)
-            if upload_ctx:
-                context_parts.append(upload_ctx)
-        except Exception as exc:
-            logger.warning("Gagal mengambil analisis upload %s: %s", upload_id, exc)
-
-    if not intents and not context_parts:
+def _analisis_unggahan(db: Session, lingkup: Lingkup) -> str | None:
+    berkas = _unggahan_milik(db, lingkup)
+    if berkas is None:
         return None
+    jurnal = (
+        db.query(JurnalUmum)
+        .filter(JurnalUmum.sumber_upload_id == berkas.id)
+        .options(selectinload(JurnalUmum.detail).joinedload(JurnalDetail.akun))
+        .order_by(JurnalUmum.tanggal)
+        .all()
+    )
+    if jurnal:
+        return _isi_sudah_disimpan(berkas, jurnal)
+    return _isi_belum_disimpan(berkas) if berkas.status in BELUM_DISIMPAN else None
 
-    tanggal_per = date.today()
 
-    for intent in intents:
-        try:
-            if intent == "laba_rugi":
-                context_parts.append(_get_laba_rugi_context(db, tanggal_per, user_id=user_id))
-            elif intent == "posisi_keuangan":
-                context_parts.append(_get_posisi_keuangan_context(db, tanggal_per, user_id=user_id))
-            elif intent == "neraca_saldo":
-                context_parts.append(_get_neraca_saldo_context(db, tanggal_per, user_id=user_id))
-            elif intent == "dashboard":
-                context_parts.append(_get_dashboard_context(db, tanggal_per, user_id=user_id))
-            elif intent == "jurnal":
-                context_parts.append(_get_jurnal_context(db, user_id))
-            elif intent == "buku_besar":
-                context_parts.append(_get_buku_besar_context(db, user_id, question))
-            elif intent == "upload_summary":
-                context_parts.append(_get_upload_summary_context(db, user_id))
-            elif intent == "anomali":
-                context_parts.append(_get_anomali_context(db, user_id, upload_id))
-        except Exception as exc:
-            logger.warning("Gagal mengambil data untuk intent '%s': %s", intent, exc)
+PENYUSUN: dict[str, Callable[[Session, Lingkup, str], str]] = {
+    "laba_rugi": _laba_rugi,
+    "posisi_keuangan": _posisi_keuangan,
+    "neraca_saldo": _neraca_saldo,
+    "dashboard": _dashboard,
+    "jurnal": _jurnal_terakhir,
+    "buku_besar": _buku_besar,
+    "upload_summary": _daftar_unggahan,
+    "anomali": _anomali,
+}
 
-    if not context_parts:
-        return None
 
-    return "\n\n---\n\n".join(context_parts)
+def get_financial_context(db: Session, user_id: str, question: str, upload_id: str | None = None) -> str | None:
+    """Data keuangan untuk menjawab pertanyaan, atau None kalau pertanyaannya tidak butuh data pengguna."""
+    lingkup = Lingkup(user_id, tanggal_transaksi_terakhir(db, user_id), upload_id)
+    bagian = [_analisis_unggahan(db, lingkup)]
+    bagian += [PENYUSUN[topik](db, lingkup, question) for topik in _detect_intent(question)]
+    return "\n\n---\n\n".join(teks for teks in bagian if teks) or None

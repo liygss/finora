@@ -21,17 +21,17 @@ from app.database.models import (
     UploadedFile,
     User,
 )
-from app.services.ingestion.csv_to_jurnal import (
-    ALIAS_AKUN_DEBIT,
-    COL_JUMLAH,
-    COL_TANGGAL,
-    JurnalMappingError,
-    _amount_header_score,
-    _build_column_map,
-    _parse_date,
-    _parse_float,
-)
 from app.services.ingestion.ingestion_pipeline import process_uploaded_file
+from app.services.ingestion.kolom_transaksi import (
+    AKUN_DEBIT,
+    JUMLAH,
+    TANGGAL,
+    NilaiTidakTerbaca,
+    baca_angka,
+    baca_tanggal,
+    bobot_nama_nominal,
+    petakan_kolom,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -147,7 +147,7 @@ def _acc_codes(db, jurnal) -> set[str]:
 
 
 # ---------------------------------------------------------------------------
-# Unit: _parse_date toleran
+# Unit: baca_tanggal toleran
 # ---------------------------------------------------------------------------
 @pytest.mark.parametrize("raw,expected", [
     ("2025-01-01", date_cls(2025, 1, 1)),
@@ -173,13 +173,13 @@ def _acc_codes(db, jurnal) -> set[str]:
     ("44567", date_cls(1899, 12, 30) + timedelta(days=44567)),
 ])
 def test_parse_date_tolerant(raw, expected):
-    assert _parse_date(raw) == expected
+    assert baca_tanggal(raw) == expected
 
 
 @pytest.mark.parametrize("raw", ["", "  ", "nan", "None", "bukan tanggal", "13/13/2025", "2025-00-99"])
 def test_parse_date_rejects_garbage(raw):
-    with pytest.raises(JurnalMappingError):
-        _parse_date(raw)
+    with pytest.raises(NilaiTidakTerbaca):
+        baca_tanggal(raw)
 
 
 # ---------------------------------------------------------------------------
@@ -344,17 +344,17 @@ class TestFormatBFuzzyAccounts:
 # ---------------------------------------------------------------------------
 class TestAmountColumnDetection:
     def test_header_score_priorities(self):
-        assert _amount_header_score("total") == 2.0
-        assert _amount_header_score("subtotal") == 1.0
-        assert _amount_header_score("nominal") == 2.0
-        assert _amount_header_score("pemasukan (rp)") == 2.0
-        assert _amount_header_score("pengeluaran (rp)") == 1.0
-        assert _amount_header_score("qty") == -1.0
-        assert _amount_header_score("harga_satuan") == -1.0
-        assert _amount_header_score("diskon") == -1.0
-        assert _amount_header_score("ppn") == -1.0
-        assert _amount_header_score("saldo_kas_rp") == -1.0
-        assert _amount_header_score("metode_pembayaran") == -1.0
+        assert bobot_nama_nominal("total") == 2.0
+        assert bobot_nama_nominal("subtotal") == 1.0
+        assert bobot_nama_nominal("nominal") == 2.0
+        assert bobot_nama_nominal("pemasukan (rp)") == 2.0
+        assert bobot_nama_nominal("pengeluaran (rp)") == 1.0
+        assert bobot_nama_nominal("qty") == -1.0
+        assert bobot_nama_nominal("harga_satuan") == -1.0
+        assert bobot_nama_nominal("diskon") == -1.0
+        assert bobot_nama_nominal("ppn") == -1.0
+        assert bobot_nama_nominal("saldo_kas_rp") == -1.0
+        assert bobot_nama_nominal("metode_pembayaran") == -1.0
 
     def test_build_column_map_100k_headers_pick_total(self):
         headers = [
@@ -362,16 +362,16 @@ class TestAmountColumnDetection:
             "pelanggan_supplier", "metode_pembayaran", "qty", "satuan", "harga_satuan",
             "diskon", "subtotal", "ppn", "total", "akun_debit", "akun_kredit",
         ]
-        m = _build_column_map(headers)
-        assert m["tanggal"] == COL_TANGGAL
-        assert m["total"] == COL_JUMLAH
+        m = petakan_kolom(headers)
+        assert m["tanggal"] == TANGGAL
+        assert m["total"] == JUMLAH
         assert "subtotal" not in m
         assert "metode_pembayaran" not in m
-        assert m["akun_debit"] == ALIAS_AKUN_DEBIT
+        assert m["akun_debit"] == AKUN_DEBIT
 
     def test_parse_float_text_message(self):
-        with pytest.raises(JurnalMappingError) as exc:
-            _parse_float("Transfer")
+        with pytest.raises(NilaiTidakTerbaca) as exc:
+            baca_angka("Transfer")
         assert "Tidak bisa baca nominal" in str(exc.value)
 
 

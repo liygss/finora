@@ -245,7 +245,6 @@ class TestPencarianAsisten:
         monkeypatch.setattr(qdrant_service, "embedding_dimensions", lambda: 384)
         monkeypatch.setattr(ingestion_pipeline, "uses_qdrant_inference", lambda: False)
         monkeypatch.setattr(ingestion_pipeline, "embed_chunks", lambda isi: [VEKTOR for _ in isi])
-        monkeypatch.setattr(ingestion_pipeline, "resolve_writable_dir", lambda *_: str(tmp_path))
         monkeypatch.setattr(retriever, "uses_qdrant_inference", lambda: False)
         monkeypatch.setattr(retriever, "get_embedding", lambda *_, **__: VEKTOR)
 
@@ -260,7 +259,7 @@ class TestPencarianAsisten:
 
         id_a, id_b = _user_id(db, "ani"), _user_id(db, "budi")
         for nama, pemilik in (("ani.csv", id_a), ("budi.csv", id_b)):
-            ingestion_pipeline._ingest_markdown_text(db, _file(nama, pemilik), f"# Transaksi\n\nIsi {nama} pajak", nama)
+            ingestion_pipeline._ingest_markdown_text(db, _file(nama, pemilik), f"# Transaksi\n\nIsi {nama} pajak")
         ingestion_pipeline.ingest_static_markdown(
             db, _file("aturan.md", id_a), "# Aturan\n\nTarif pajak umum", category="tax"
         )

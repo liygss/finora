@@ -251,12 +251,6 @@ def test_ingest_markdown_mengirim_teks_bukan_vektor(monkeypatch):
     monkeypatch.setattr(ingestion_pipeline, "embed_chunks", _tidak_boleh_embed)
     monkeypatch.setattr(ingestion_pipeline.qdrant_service, "upsert_documents", _fake_upsert_documents)
     monkeypatch.setattr(ingestion_pipeline.qdrant_service, "upsert_chunks", _tidak_boleh_upsert_vektor)
-    monkeypatch.setattr(ingestion_pipeline, "build_chunk_metadata", lambda **k: type(
-        "M", (), {
-            "source_file_id": "f1", "source_filename": "a.md", "chunk_index": 0,
-            "category": "umum", "uploaded_at": "2026-01-01",
-        }
-    )())
 
     class _FakeFile:
         id = "f1"
@@ -267,20 +261,20 @@ def test_ingest_markdown_mengirim_teks_bukan_vektor(monkeypatch):
         def __init__(self):
             self.added = []
 
-        def add(self, obj):
-            self.added.append(obj)
+        def add_all(self, daftar):
+            self.added.extend(daftar)
 
         def commit(self):
             pass
 
     db = _FakeDB()
-    total = ingestion_pipeline._ingest_markdown_text(
-        db, _FakeFile(), "# Judul\n\nJurnal umum adalah pencatatan transaksi.", "a"
+    ingestion_pipeline._ingest_markdown_text(
+        db, _FakeFile(), "# Judul\n\nJurnal umum adalah pencatatan transaksi."
     )
 
-    assert total == 1
-    assert documents["contents"]
+    assert len(documents["contents"]) == 1
     assert len(documents["payloads"]) == len(documents["contents"])
+    assert documents["payloads"][0]["category"] == "umum"
     assert documents["payloads"][0]["owner_id"] == "u1"
     assert len(db.added) == 1
 
@@ -295,22 +289,22 @@ def test_cache_embedding_diabaikan_antarmodel(monkeypatch, tmp_path):
     monkeypatch.setattr(embedding_cache.settings, "QDRANT_INFERENCE_MODEL", "intfloat/multilingual-e5-small")
 
     # Seed cache dengan model "lama".
-    path = embedding_cache._cache_path()
+    path = embedding_cache._berkas_cache()
     import json
 
     path.write_text(json.dumps({"fingerprint": "deadbeef", "entries": {"abc": [0.1, 0.2]}}))
-    assert embedding_cache._load_cache() == {}
+    assert embedding_cache._baca_cache() == {}
 
     # Seed cache dengan fingerprint yang cocok -> dipakai.
     path.write_text(json.dumps({
-        "fingerprint": embedding_cache._cache_fingerprint(),
+        "fingerprint": embedding_cache._penanda_model(),
         "entries": {"abc": [0.1, 0.2]},
     }))
-    assert embedding_cache._load_cache() == {"abc": [0.1, 0.2]}
+    assert embedding_cache._baca_cache() == {"abc": [0.1, 0.2]}
 
     # Ganti model lagi -> harus dianggap cache milik model lain.
     monkeypatch.setattr(embedding_cache.settings, "EMBEDDING_MODEL", "model-baru")
-    assert embedding_cache._load_cache() == {}
+    assert embedding_cache._baca_cache() == {}
 
 
 def test_cache_lama_tanpa_fingerprint_ditolak(monkeypatch, tmp_path):
@@ -318,5 +312,5 @@ def test_cache_lama_tanpa_fingerprint_ditolak(monkeypatch, tmp_path):
     import json
 
     monkeypatch.setattr(embedding_cache.settings, "EMBEDDINGS_DIR", str(tmp_path))
-    embedding_cache._cache_path().write_text(json.dumps({"abc": [0.1, 0.2]}))
-    assert embedding_cache._load_cache() == {}
+    embedding_cache._berkas_cache().write_text(json.dumps({"abc": [0.1, 0.2]}))
+    assert embedding_cache._baca_cache() == {}

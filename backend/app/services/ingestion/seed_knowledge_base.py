@@ -27,10 +27,10 @@ from app.database.database import SessionLocal
 from app.database.models import DocumentChunk, RoleUser, StatusUpload, UploadedFile, User
 from app.middleware.auth import hash_password
 from app.services.ingestion import qdrant_service
+from app.services.ingestion.chunking import tebak_kategori
 from app.services.ingestion.file_loader import load_csv
 from app.services.ingestion.ingestion_pipeline import ingest_static_markdown
 from app.services.ingestion.markdown_generator import generate_markdown
-from app.services.ingestion.metadata_generator import guess_category
 from app.services.ingestion.normalizer import normalize_document
 
 logger = get_logger(__name__)
@@ -165,7 +165,7 @@ def seed_dataset_csvs(db: Session, system_user: User, force: bool) -> dict[str, 
             doc = load_csv(str(csv_file))
             doc = normalize_document(doc)
             markdown_text = generate_markdown(doc, csv_file.stem)
-            category = DATASET_CATEGORY_OVERRIDE.get(csv_file.name) or guess_category(csv_file.name)
+            category = DATASET_CATEGORY_OVERRIDE.get(csv_file.name) or tebak_kategori(csv_file.name)
             ingest_static_markdown(db, record, markdown_text, category=category)
             hasil["berhasil"] += 1
         except Exception:  # noqa: BLE001

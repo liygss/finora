@@ -36,6 +36,7 @@ from app.routers import (
     laporan,
     notifications,
     pajak,
+    pengetahuan,
     setup,
     spt,
     tutup_buku,
@@ -180,6 +181,8 @@ app.include_router(laporan.router)
 app.include_router(tutup_buku.router)
 app.include_router(pajak.router)
 app.include_router(spt.router)
+# Didaftarkan sebelum upload supaya "knowledge" tidak terbaca sebagai upload_id.
+app.include_router(pengetahuan.router)
 app.include_router(upload.router)
 app.include_router(dashboard.router)
 app.include_router(chatbot.router)

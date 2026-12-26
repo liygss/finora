@@ -49,7 +49,7 @@ def _write_xls(path, rows) -> None:
 
 def _seed_coa(db, user: User) -> None:
     """Seed COA lengkap dari knowledge/datasets/coa.csv supaya keyword
-    mapping (csv_to_jurnal) bisa memetakan deskripsi ke kode akun dengan benar."""
+    mapping (jurnal_dari_tabel) bisa memetakan deskripsi ke kode akun dengan benar."""
     import csv
 
     from app.config.settings import settings

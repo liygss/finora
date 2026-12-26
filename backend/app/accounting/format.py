@@ -1,5 +1,7 @@
+import math
 import re
 from datetime import date
+from numbers import Real
 
 NAMA_BULAN = (
     "Januari", "Februari", "Maret", "April", "Mei", "Juni",
@@ -27,15 +29,16 @@ def singkatan_bulan(tanggal: date) -> str:
 
 
 def baca_nominal(nilai) -> float | None:
-    """Membaca nominal yang ditulis orang atau LLM: 25000000, "Rp. 25.000.000", "1,5 juta", "30 jt"."""
-    if isinstance(nilai, bool) or not isinstance(nilai, (int, float, str)):
+    """Membaca nominal yang ditulis orang, LLM, atau Excel: 25000000, "Rp25.000.000", "1,5 juta", "(30 rb)"."""
+    if isinstance(nilai, bool) or not isinstance(nilai, (Real, str)):
         return None
     if not isinstance(nilai, str):
-        return float(nilai)
+        return float(nilai) if math.isfinite(nilai) else None
 
-    teks = re.sub(r"rp\.?|\s", "", nilai.lower())
+    teks = re.sub(r"rp\.?|idr|\s", "", nilai.lower())
+    tanda = -1 if teks.startswith(("-", "(")) else 1
     pengali = next((besar for satuan, besar in PENGALI.items() if satuan in teks), 1)
-    teks = re.sub("|".join(PENGALI), "", teks).strip(".,")
+    teks = re.sub("|".join(PENGALI), "", teks).strip(".,-()")
     if re.fullmatch(r"\d{1,3}(\.\d{3})+(,\d+)?", teks):
         teks = teks.replace(".", "").replace(",", ".")
     elif re.fullmatch(r"\d{1,3}(,\d{3})+(\.\d+)?", teks):
@@ -43,6 +46,7 @@ def baca_nominal(nilai) -> float | None:
     else:
         teks = teks.replace(",", ".")
     try:
-        return float(teks) * pengali
+        angka = float(teks)
     except ValueError:
         return None
+    return angka * pengali * tanda if math.isfinite(angka) else None

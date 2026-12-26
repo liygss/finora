@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.accounting.dashboard_metrics import (
@@ -16,6 +17,7 @@ from app.accounting.dashboard_metrics import (
 from app.accounting.format import format_bulan, format_rupiah, singkatan_bulan
 from app.accounting.laporan_laba_rugi import BarisLaporan, get_laporan_laba_rugi
 from app.accounting.laporan_posisi_keuangan import get_laporan_posisi_keuangan
+from app.database.models import JenisJurnal, JurnalUmum
 from app.schemas.report_schema import (
     AlertItem,
     KategoriBreakdown,
@@ -52,6 +54,15 @@ class Lingkup:
     @property
     def sumber(self) -> dict:
         return {"user_id": self.user_id, "upload_id": self.upload_id}
+
+
+def tanggal_transaksi_terakhir(db: Session, user_id: str, upload_id: str | None = None) -> date:
+    query = db.query(func.max(JurnalUmum.tanggal)).filter(
+        JurnalUmum.created_by_id == user_id, JurnalUmum.jenis != JenisJurnal.PENUTUP
+    )
+    if upload_id:
+        query = query.filter(JurnalUmum.sumber_upload_id == upload_id)
+    return query.scalar() or date.today()
 
 
 def ringkasan(db: Session, lingkup: Lingkup, tanggal_mulai: date | None = None) -> DashboardSummary:
