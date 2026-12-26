@@ -80,8 +80,8 @@ export default function DemoPage() {
   return (
     <div className="min-h-dvh">
       <header className="di-tinta flex items-center gap-2 bg-tinta px-4 py-3 text-white sm:px-6">
-        <Link to="/" className="mr-auto" aria-label="FINORA, beranda"><Logo /></Link>
-        <ThemeToggle className="tombol-ikon text-kelabu hover:bg-white/10 hover:text-white" />
+        <Link to="/" className="mr-auto" aria-label="FINORA dan Triple One Global, beranda"><Logo diTinta ukuranMitra="h-[21px] sm:h-7" /></Link>
+        <ThemeToggle className="tombol-ikon max-sm:hidden text-kelabu hover:bg-white/10 hover:text-white" />
         <Link to={user ? '/dashboard' : '/register'} className="tombol bg-white text-[#14201b] hover:bg-[#eef1ef]">{user ? 'Pembukuan saya' : 'Buat akun'}</Link>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">

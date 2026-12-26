@@ -1,3 +1,6 @@
+import tripleOne from '../assets/triple-one.png'
+import tripleOneGelap from '../assets/triple-one-gelap.png'
+
 export function Simbol({ className = 'size-6' }) {
   return (
     <svg viewBox="0 0 16 16" fill="currentColor" className={className} aria-hidden="true">
@@ -9,11 +12,24 @@ export function Simbol({ className = 'size-6' }) {
   )
 }
 
-export default function Logo({ className = '' }) {
+export function TripleOne({ diTinta = false, className = 'h-[21px]' }) {
+  const atribut = { alt: 'Triple One Global', width: 418, height: 108 }
+  if (diTinta) return <img {...atribut} src={tripleOneGelap} className={`w-auto max-w-none ${className}`} />
   return (
-    <span className={`inline-flex items-center gap-2.5 font-judul text-xl leading-none font-medium ${className}`}>
+    <>
+      <img {...atribut} src={tripleOne} className={`w-auto max-w-none dark:hidden ${className}`} />
+      <img {...atribut} src={tripleOneGelap} className={`hidden w-auto max-w-none dark:block ${className}`} />
+    </>
+  )
+}
+
+export default function Logo({ diTinta = false, ukuranMitra }) {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-2.5 font-judul text-xl leading-none font-medium">
       <Simbol />
       FINORA
+      <span aria-hidden="true" className="h-5 w-px bg-current opacity-35" />
+      <TripleOne diTinta={diTinta} className={ukuranMitra} />
     </span>
   )
 }

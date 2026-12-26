@@ -10,12 +10,12 @@ export default function Sidebar({ terbuka, onTutup }) {
     <>
       {terbuka && <div className="fixed inset-0 z-40 bg-malam/60 lg:hidden" onClick={onTutup} />}
       <aside
-        className={`di-tinta fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-tinta text-kelabu lg:sticky lg:top-0 lg:z-auto lg:flex lg:h-dvh lg:w-60 lg:shrink-0 dark:lg:border-r dark:lg:border-garis ${
+        className={`di-tinta fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-tinta text-kelabu lg:sticky lg:top-0 lg:z-auto lg:flex lg:h-dvh lg:w-64 lg:shrink-0 dark:lg:border-r dark:lg:border-garis ${
           terbuka ? 'animate-masuk-kiri' : 'hidden'
         }`}
       >
         <div className="flex h-16 shrink-0 items-center justify-between pr-2 pl-5 text-white">
-          <NavLink to="/dashboard" aria-label="FINORA, ke ringkasan"><Logo /></NavLink>
+          <NavLink to="/dashboard" aria-label="FINORA dan Triple One Global, ke ringkasan"><Logo diTinta /></NavLink>
           <button type="button" onClick={onTutup} className="tombol-ikon text-kelabu hover:bg-white/10 hover:text-white lg:hidden" aria-label="Tutup menu"><X size={20} /></button>
         </div>
         <nav aria-label="Menu utama" className="flex-1 overflow-y-auto pb-4">

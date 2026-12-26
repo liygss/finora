@@ -120,13 +120,13 @@ function Penutup({ masuk }) {
         </div>
       </div>
       <footer className={`flex flex-wrap items-center justify-between gap-x-10 gap-y-5 bg-malam py-8 text-kelabu ${TEPI}`}>
-        <Logo className="text-white" />
+        <span className="text-white"><Logo diTinta ukuranMitra="h-7" /></span>
         <nav aria-label="Kaki halaman" className="flex flex-wrap gap-x-7 gap-y-2">
           <a href="#alur" className="hover:text-white hover:underline">Cara kerja</a>
           <Link to="/demo" className="hover:text-white hover:underline">Contoh</Link>
           {!masuk && <Link to="/login" className="hover:text-white hover:underline">Masuk</Link>}
         </nav>
-        <p className="w-full border-t border-white/15 pt-5 text-sm">Pembukuan dan pajak untuk usaha kecil di Indonesia. Bukan layanan resmi Direktorat Jenderal Pajak.</p>
+        <p className="w-full border-t border-white/15 pt-5 text-sm">Pembukuan dan pajak untuk usaha kecil di Indonesia, didirikan bersama Triple One Global. Bukan layanan resmi Direktorat Jenderal Pajak.</p>
       </footer>
     </section>
   )

@@ -88,14 +88,14 @@ export default function HeroToko({ masuk }) {
   return (
     <section className="hero di-tinta" aria-label="Pembuka">
       <header className="z-10 col-span-full flex items-center gap-1 bg-[#14201b] px-[clamp(16px,4vw,64px)] py-3 sm:gap-2 sm:py-4">
-        <Link to="/" className="mr-auto" aria-label="FINORA, beranda"><Logo /></Link>
+        <Link to="/" className="mr-auto" aria-label="FINORA dan Triple One Global, beranda"><Logo diTinta ukuranMitra="h-[21px] sm:h-7" /></Link>
         {masuk ? (
           <Link to="/dashboard" className="tombol bg-white font-judul text-[#14201b] hover:bg-[#eef1ef]">Buka pembukuan</Link>
         ) : (
           <>
             <Link to="/demo" className="tombol hidden hover:underline sm:inline-flex">Lihat contoh</Link>
             <Link to="/login" className="tombol px-3 hover:underline sm:px-4">Masuk</Link>
-            <Link to="/register" className="tombol min-h-11 bg-white font-judul text-[#14201b] hover:bg-[#eef1ef]">Daftar</Link>
+            <Link to="/register" className="tombol min-h-11 bg-white font-judul text-[#14201b] hover:bg-[#eef1ef] max-sm:hidden">Daftar</Link>
           </>
         )}
       </header>

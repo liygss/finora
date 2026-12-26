@@ -52,8 +52,8 @@ export default function SetupPage() {
     <div className="min-h-dvh pb-16">
       <header className="di-tinta bg-tinta text-white">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3.5 sm:px-6">
-          <Logo />
-          <div className="flex items-center gap-1"><ThemeToggle className="tombol-ikon text-kelabu hover:bg-white/10 hover:text-white" /><button type="button" onClick={logout} className="tombol text-kelabu hover:bg-white/10 hover:text-white">Keluar</button></div>
+          <Logo diTinta ukuranMitra="h-[21px] sm:h-7" />
+          <div className="flex items-center gap-1"><ThemeToggle className="tombol-ikon text-kelabu hover:bg-white/10 hover:text-white" /><button type="button" onClick={logout} className="tombol text-kelabu max-sm:px-2 hover:bg-white/10 hover:text-white">Keluar</button></div>
         </div>
         <ol className="mx-auto flex max-w-4xl gap-1 px-4 text-sm sm:px-6">
           {LANGKAH.map((l, i) => (

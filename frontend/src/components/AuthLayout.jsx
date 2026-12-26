@@ -14,7 +14,7 @@ export default function AuthLayout({ judul, keterangan, children }) {
       </div>
       <div className="flex flex-col bg-kertas">
         <header className="flex items-center justify-between px-5 py-4 sm:px-10">
-          <Link to="/" aria-label="FINORA, beranda"><Logo /></Link>
+          <Link to="/" aria-label="FINORA dan Triple One Global, beranda"><Logo ukuranMitra="h-[21px] sm:h-7" /></Link>
           <ThemeToggle />
         </header>
         <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-5 pt-6 pb-20">
