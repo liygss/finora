@@ -1,166 +1,73 @@
-import { useState, useCallback } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { motion, AnimatePresence } from 'motion/react'
+import { useEffect, useRef, useState } from 'react'
 import client from '../api/client'
+import AssistantChat from '../components/AssistantChat'
+import Logo from '../components/Logo'
+import LangkahUnggah from '../components/setup/LangkahUnggah'
+import LangkahUsaha from '../components/setup/LangkahUsaha'
+import ThemeToggle from '../components/ThemeToggle'
 import { useAuth } from '../context/AuthContext'
-import SetupStepCompany from '../components/setup/SetupStepCompany'
-import SetupStepChat from '../components/setup/SetupStepChat'
-import SetupStepUpload from '../components/setup/SetupStepUpload'
-import BuddySetupWelcome from '../components/setup/BuddySetupWelcome'
-import BuddyFormTips from '../components/BuddyFormTips'
-import { setupHints } from '../data/setupHints'
+import { useChatbotShared } from '../context/ChatbotContext'
 
-
-const STEPS = [
-  { id: 1, label: 'Profil Usaha & COA', description: 'Atur data usaha dan pilih bagan akun' },
-  { id: 2, label: 'Input Data via Chat', description: 'Catat transaksi dengan bantuan AI' },
-  { id: 3, label: 'Upload Data', description: 'Upload file CSV/XLSX transaksi' },
+const LANGKAH = [
+  { nama: 'Usaha', judul: 'Kenalkan usaha Anda', keterangan: 'Nama usaha dan daftar akun dipakai di semua jurnal dan laporan.' },
+  { nama: 'Transaksi pertama', judul: 'Coba catat satu transaksi', keterangan: 'Tulis seperti bercerita. Langkah ini boleh dilewati.' },
+  { nama: 'Catatan lama', judul: 'Bawa catatan yang sudah ada', keterangan: 'Unggah mutasi atau rekap penjualan, periksa hasilnya, lalu simpan. Langkah ini boleh dilewati.' },
 ]
 
-export default function SetupPage() {
-  const [step, setStep] = useState(1)
-  const [welcomeDismissed, setWelcomeDismissed] = useState(false)
-  const navigate = useNavigate()
-  const { user } = useAuth()
-
-  const nextStep = useCallback(() => {
-    setStep(prev => Math.min(prev + 1, 3))
-  }, [])
-
-  const prevStep = useCallback(() => {
-    setStep(prev => Math.max(prev - 1, 1))
-  }, [])
-
-  const finishSetup = useCallback(async () => {
-    try {
-      await client.post('/setup/complete')
-      localStorage.setItem('user', JSON.stringify({ ...user, setup_completed: true }))
-      window.location.href = '/dashboard'
-    } catch {
-      navigate('/dashboard')
-    }
-  }, [user, navigate])
-
-  const handleWelcomeDismiss = useCallback(() => {
-    setWelcomeDismissed(true)
-  }, [])
-
-  if (step === 2) {
-    return (
-      <div className="app-bg h-screen overflow-hidden flex flex-col">
-        <SetupStepChat onNext={nextStep} onBack={prevStep} />
-        {welcomeDismissed && <BuddyFormTips hints={setupHints[2]} step={2} onDone={() => {}} />}
+function LangkahChat({ onKembali, onLanjut }) {
+  const { messages, reset } = useChatbotShared()
+  return (
+    <>
+      <div className="panel h-[min(62dvh,640px)] overflow-hidden"><AssistantChat /></div>
+      <div className="mt-4 flex flex-wrap justify-between gap-2">
+        <button type="button" onClick={onKembali} className="tombol tombol-biasa">Kembali</button>
+        <div className="flex gap-2">
+          {messages.length > 0 && <button type="button" onClick={reset} className="tombol tombol-polos">Mulai ulang</button>}
+          <button type="button" onClick={onLanjut} className="tombol tombol-utama">Lanjut</button>
+        </div>
       </div>
-    )
+    </>
+  )
+}
+
+export default function SetupPage() {
+  const { logout, muatUlangUser } = useAuth()
+  const [langkah, setLangkah] = useState(0)
+  const judul = useRef(null)
+  const sudahPindah = useRef(false)
+
+  useEffect(() => {
+    if (!sudahPindah.current) return
+    window.scrollTo(0, 0)
+    judul.current.focus({ preventScroll: true })
+  }, [langkah])
+
+  const pindah = (tujuan) => { sudahPindah.current = true; setLangkah(tujuan) }
+  const selesai = async () => {
+    await client.post('/setup/complete')
+    await muatUlangUser()
   }
 
   return (
-    <div className="app-bg min-h-screen flex flex-col">
-      <BuddySetupWelcome onDismiss={handleWelcomeDismiss} />
-      {welcomeDismissed && <BuddyFormTips hints={setupHints[step]} step={step} onDone={() => {}} />}
-
-      {/* Header */}
-      <motion.header
-        initial={{ opacity: 0, y: -20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, ease: 'easeOut' }}
-        className="flex items-center justify-between px-6 py-4"
-        style={{ borderBottom: '1px solid rgba(148, 163, 184, 0.14)' }}
-      >
-        <div className="flex items-center gap-3">
-          <motion.div
-            whileHover={{ scale: 1.05, rotate: -2 }}
-            whileTap={{ scale: 0.95 }}
-            className="flex h-10 w-10 items-center justify-center overflow-hidden"
-            style={{ borderRadius: '0.75rem', boxShadow: '0 4px 14px rgba(15,23,42,0.12)' }}
-          >
-            <img src="/finora_logo.jpeg" alt="Finora" className="h-full w-full object-cover" />
-          </motion.div>
-          <div>
-            <span className="text-lg font-bold" style={{ color: 'var(--color-slate-heading)' }}>Finora</span>
-            <motion.span
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.3, type: 'spring', stiffness: 300, damping: 20 }}
-              className="ml-2 text-xs font-medium px-2 py-0.5 rounded-full"
-              style={{ background: 'rgba(37, 99, 235, 0.12)', color: 'var(--color-accent-blue)' }}
-            >
-              Setup
-            </motion.span>
-          </div>
+    <div className="min-h-dvh pb-16">
+      <header className="di-tinta bg-tinta text-white">
+        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3.5 sm:px-6">
+          <Logo />
+          <div className="flex items-center gap-1"><ThemeToggle className="tombol-ikon text-kelabu hover:bg-white/10 hover:text-white" /><button type="button" onClick={logout} className="tombol text-kelabu hover:bg-white/10 hover:text-white">Keluar</button></div>
         </div>
-        <motion.div
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 0.4 }}
-          className="text-xs font-medium px-3 py-1.5 rounded-full"
-          style={{ background: 'var(--color-surface-card)', border: '1px solid var(--color-border-subtle)', color: 'var(--color-slate-muted)' }}
-        >
-          Langkah {step} dari 3
-        </motion.div>
-      </motion.header>
-
-      {/* Stepper */}
-      <div className="px-6 pt-6 pb-2 max-w-3xl mx-auto w-full">
-        <div className="flex items-center gap-2">
-          {STEPS.map((s, i) => (
-            <motion.div
-              key={s.id}
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.15 * i + 0.2 }}
-              className="flex items-center flex-1"
-            >
-              <div className="flex items-center gap-2">
-                <motion.div
-                  animate={step === s.id ? { scale: [1, 1.15, 1] } : {}}
-                  transition={{ duration: 0.4, ease: 'easeOut' }}
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold transition-all duration-300"
-                  style={{
-                    background: step >= s.id
-                      ? 'linear-gradient(135deg, #1D4ED8, #2563EB)'
-                      : 'var(--color-surface-card)',
-                    color: step >= s.id ? '#fff' : 'var(--color-slate-muted)',
-                    border: step >= s.id ? 'none' : '1px solid rgba(148, 163, 184, 0.2)',
-                    boxShadow: step >= s.id ? '0 4px 12px rgba(37, 99, 235, 0.3)' : 'none',
-                  }}
-                >
-                  {step > s.id ? '✓' : s.id}
-                </motion.div>
-                <div className="hidden sm:block">
-                  <p className="text-xs font-semibold" style={{ color: step >= s.id ? 'var(--color-slate-heading)' : 'var(--color-slate-muted)' }}>{s.label}</p>
-                </div>
-              </div>
-              {i < STEPS.length - 1 && (
-                <motion.div
-                  initial={{ scaleX: 0 }}
-                  animate={{ scaleX: 1 }}
-                  transition={{ delay: 0.15 * i + 0.4, duration: 0.4 }}
-                  className="flex-1 mx-3 h-0.5 rounded-full origin-left"
-                  style={{ background: step > s.id ? 'var(--color-brand-soft)' : 'rgba(148, 163, 184, 0.15)' }}
-                />
-              )}
-            </motion.div>
+        <ol className="mx-auto flex max-w-4xl gap-1 px-4 text-sm sm:px-6">
+          {LANGKAH.map((l, i) => (
+            <li key={l.nama} aria-current={i === langkah ? 'step' : undefined} className={`flex-1 border-t-4 pt-2.5 pb-3.5 ${i === langkah ? 'border-kuning font-semibold' : i < langkah ? 'border-[#2f9d78] text-kelabu' : 'border-white/20 text-kelabu'}`}>{l.nama}</li>
           ))}
-        </div>
-      </div>
-
-      {/* Step content */}
-      <div className="flex-1 overflow-y-auto px-6 py-6">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={step}
-            initial={{ opacity: 0, y: 28 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            transition={{ duration: 0.35, ease: 'easeOut' }}
-            className="max-w-3xl mx-auto"
-          >
-            {step === 1 && <SetupStepCompany onNext={nextStep} />}
-            {step === 3 && <SetupStepUpload onBack={prevStep} onFinish={finishSetup} />}
-          </motion.div>
-        </AnimatePresence>
-      </div>
+        </ol>
+      </header>
+      <main className="mx-auto max-w-4xl px-4 pt-8 sm:px-6">
+        <h1 ref={judul} tabIndex={-1} className="font-judul text-[28px] leading-tight font-medium outline-none sm:text-[38px]">{LANGKAH[langkah].judul}</h1>
+        <p className="mt-2 mb-6 text-redup">{LANGKAH[langkah].keterangan}</p>
+        {langkah === 0 && <LangkahUsaha onLanjut={() => pindah(1)} />}
+        {langkah === 1 && <LangkahChat onKembali={() => pindah(0)} onLanjut={() => pindah(2)} />}
+        {langkah === 2 && <LangkahUnggah onKembali={() => pindah(1)} onSelesai={selesai} />}
+      </main>
     </div>
   )
 }
