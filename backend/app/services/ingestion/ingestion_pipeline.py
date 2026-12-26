@@ -22,11 +22,11 @@ from sqlalchemy.orm import Session
 from app.config.logging import get_logger
 from app.config.settings import resolve_writable_dir, settings
 from app.database.database import SessionLocal
-from app.database.models import DocumentChunk, StatusUpload, UploadedFile
+from app.database.models import DocumentChunk, JurnalUmum, StatusUpload, UploadedFile
 from app.llm.embedding_service import uses_qdrant_inference
 from app.services.ingestion import qdrant_service
 from app.services.ingestion.chunking import chunk_markdown
-from app.services.ingestion.csv_to_jurnal import auto_journal_from_dataframe
+from app.services.ingestion.csv_to_jurnal import auto_journal_from_dataframe, susun_jurnal_dari_dataframe
 from app.services.ingestion.embedding import embed_chunks
 from app.services.ingestion.file_loader import load_file
 from app.services.ingestion.markdown_generator import generate_markdown
@@ -205,6 +205,28 @@ def _rag_background(
         logger.info("RAG background skip (tidak wajib): %s", exc)
     finally:
         db.close()
+
+
+def tinjau_uploaded_file(db: Session, uploaded_file: UploadedFile) -> tuple[list[JurnalUmum], list[str]] | None:
+    """Jurnal yang akan terbentuk dari file, tanpa disimpan. None kalau file bukan data transaksi."""
+    try:
+        doc = load_file(_file_source(uploaded_file), uploaded_file.file_type)
+        if uploaded_file.file_type == "pdf":
+            dataframe = extract_transaction_dataframe(doc)
+        else:
+            dataframe = doc.get_transaction_dataframe()
+        if dataframe is None or dataframe.empty:
+            return None
+        return susun_jurnal_dari_dataframe(
+            db=db,
+            dataframe=dataframe,
+            uploaded_file_id=uploaded_file.id,
+            user_id=uploaded_file.uploaded_by_id,
+            filename_stem=Path(uploaded_file.original_filename).stem,
+        )
+    except Exception as exc:
+        logger.exception("Tinjauan gagal untuk '%s'", uploaded_file.original_filename)
+        raise IngestionError(_user_safe_error(exc)) from exc
 
 
 def process_uploaded_file(db: Session, uploaded_file: UploadedFile) -> UploadedFile:

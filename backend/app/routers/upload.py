@@ -30,6 +30,7 @@ from app.config.logging import get_logger
 from app.config.settings import resolve_writable_dir, settings
 from app.database.database import SessionLocal, get_db
 from app.database.models import (
+    Akun,
     DocumentChunk,
     JurnalDetail,
     JurnalUmum,
@@ -39,10 +40,19 @@ from app.database.models import (
     User,
 )
 from app.middleware.auth import require_active_user, require_admin
-from app.schemas.upload_schema import CommitResponse, KnowledgeInput, KnowledgeResponse, UploadedFileResponse
+from app.schemas.upload_schema import (
+    CommitResponse,
+    JurnalTinjauan,
+    KnowledgeInput,
+    KnowledgeResponse,
+    TinjauanUploadResponse,
+    UploadedFileResponse,
+)
 from app.services.ingestion.ingestion_pipeline import (
+    IngestionError,
     ingest_static_markdown,
     process_uploaded_file,
+    tinjau_uploaded_file,
 )
 from app.services.ingestion.qdrant_service import delete_by_source_file
 from app.services.ingestion.validator import validate_upload
@@ -389,6 +399,45 @@ def get_upload_status(
     if uploaded_file is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Upload tidak ditemukan")
     return uploaded_file
+
+
+@router.get("/{upload_id}/tinjauan", response_model=TinjauanUploadResponse)
+def tinjau_upload(
+    upload_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_active_user),
+) -> TinjauanUploadResponse:
+    """Jurnal yang akan terbentuk kalau file ini di-commit. Tidak mengubah data."""
+    uploaded_file = get_upload_status(upload_id, db, current_user)
+    if uploaded_file.status not in _COMMITTABLE_STATUS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="File ini sudah diproses, tidak ada yang perlu ditinjau.",
+        )
+    try:
+        hasil = tinjau_uploaded_file(db, uploaded_file)
+    except IngestionError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+    if hasil is None:
+        return TinjauanUploadResponse(berisi_transaksi=False)
+
+    jurnal, baris_dilewati = hasil
+    nama_akun = {a.id: f"{a.kode_akun} {a.nama_akun}" for a in db.query(Akun).filter(Akun.user_id == current_user.id)}
+    return TinjauanUploadResponse(
+        berisi_transaksi=True,
+        jurnal=[
+            JurnalTinjauan(
+                no_bukti=j.no_bukti,
+                tanggal=j.tanggal,
+                deskripsi=j.deskripsi,
+                akun_debit=nama_akun[j.detail[0].akun_id],
+                akun_kredit=nama_akun[j.detail[1].akun_id],
+                jumlah=j.detail[0].debit,
+            )
+            for j in jurnal
+        ],
+        baris_dilewati=baris_dilewati,
+    )
 
 
 @router.delete("/{upload_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -1,6 +1,6 @@
 """Schema untuk endpoint upload file (csv/xlsx transaksi, pdf aturan)."""
 
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict
 
@@ -46,3 +46,18 @@ class CommitResponse(BaseModel):
     status: str
     journal_count: int
     upload_id: str
+
+
+class JurnalTinjauan(BaseModel):
+    no_bukti: str
+    tanggal: date
+    deskripsi: str
+    akun_debit: str
+    akun_kredit: str
+    jumlah: float
+
+
+class TinjauanUploadResponse(BaseModel):
+    berisi_transaksi: bool
+    jurnal: list[JurnalTinjauan] = []
+    baris_dilewati: list[str] = []

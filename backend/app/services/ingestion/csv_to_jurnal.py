@@ -669,16 +669,16 @@ def _resolve_akun_name(name: str, name_to_code: dict[str, str], akun_map: dict[s
     return None
 
 
-def auto_journal_from_dataframe(
+def susun_jurnal_dari_dataframe(
     db: Session,
     dataframe,
     uploaded_file_id: str,
     user_id: str,
     filename_stem: str,
     keyword_mapping_path: str | Path | None = None,
-) -> tuple[int, list[str]]:
+) -> tuple[list[JurnalUmum], list[str]]:
     """
-    Buat jurnal otomatis dari DataFrame transaksi via batch insert.
+    Susun jurnal dari DataFrame transaksi tanpa menyimpannya ke database.
 
     Mendukung 3 format:
       - Format A: kolom tanggal, deskripsi, jumlah, jenis, kategori
@@ -690,7 +690,7 @@ def auto_journal_from_dataframe(
     dibatalkan hanya karena nama kolom berbeda — baris yang tidak bisa diproses
     dilewati dan dicatat sebagai warning.
 
-    Returns: tuple (jumlah jurnal yang berhasil dibuat, daftar warning/error baris).
+    Returns: tuple (jurnal yang belum disimpan, daftar warning/error baris).
     """
     keyword_mapping = _load_keyword_mapping(keyword_mapping_path)
 
@@ -890,14 +890,6 @@ def auto_journal_from_dataframe(
         except Exception as exc:
             errors.append(f"Baris {row_num + 1}: {exc}")
 
-    # Single batch insert + single commit
-    if all_jurnals:
-        db.add_all(all_jurnals)
-        db.commit()
-        logger.info("Batch auto-jurnal selesai: %d jurnal dari %d baris transaksi.", len(all_jurnals), len(dataframe))
-    else:
-        logger.warning("Tidak ada jurnal yang dibuat dari %d baris transaksi.", len(dataframe))
-
     # Jaga ukuran pesan error/warning tetap terbatas; sisanya dirangkum.
     if len(errors) > _MAX_ERROR_MSGS:
         kept = _MAX_ERROR_MSGS - 1
@@ -911,4 +903,25 @@ def auto_journal_from_dataframe(
             len(errors), len(dataframe), "; ".join(errors[:5]),
         )
 
-    return len(all_jurnals), errors
+    return all_jurnals, errors
+
+
+def auto_journal_from_dataframe(
+    db: Session,
+    dataframe,
+    uploaded_file_id: str,
+    user_id: str,
+    filename_stem: str,
+    keyword_mapping_path: str | Path | None = None,
+) -> tuple[int, list[str]]:
+    """Susun jurnal dari DataFrame lalu simpan semuanya dalam satu commit."""
+    jurnal, errors = susun_jurnal_dari_dataframe(
+        db, dataframe, uploaded_file_id, user_id, filename_stem, keyword_mapping_path
+    )
+    if jurnal:
+        db.add_all(jurnal)
+        db.commit()
+        logger.info("Batch auto-jurnal selesai: %d jurnal dari %d baris transaksi.", len(jurnal), len(dataframe))
+    else:
+        logger.warning("Tidak ada jurnal yang dibuat dari %d baris transaksi.", len(dataframe))
+    return len(jurnal), errors
