@@ -1,6 +1,9 @@
 const IDR = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 })
 const NUM = new Intl.NumberFormat('id-ID')
 
+// Server mengirim waktu UTC tanpa penanda zona.
+const keWaktu = (val) => new Date(/T[\d:.]+$/.test(val) ? `${val}Z` : val)
+
 export function formatRupiah(val) {
   return IDR.format(val ?? 0)
 }
@@ -22,12 +25,31 @@ export function formatNumber(val) {
 
 export function formatDate(val) {
   if (!val) return '-'
-  return new Date(val).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+  return keWaktu(val).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 export function formatDateTime(val) {
   if (!val) return '-'
-  return new Date(val).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+  return keWaktu(val).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+}
+
+export function waktuLalu(val) {
+  const menit = Math.floor((Date.now() - keWaktu(val)) / 60000)
+  if (menit < 1) return 'baru saja'
+  if (menit < 60) return `${menit} menit lalu`
+  if (menit < 1440) return `${Math.floor(menit / 60)} jam lalu`
+  if (menit < 10080) return `${Math.floor(menit / 1440)} hari lalu`
+  return formatDate(val)
+}
+
+export function namaBulan(ym) {
+  const [tahun, bulan] = ym.split('-').map(Number)
+  return new Date(tahun, bulan - 1, 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })
+}
+
+export function ukuranFile(byte) {
+  if (byte < 1048576) return `${Math.max(1, Math.round(byte / 1024))} KB`
+  return `${(byte / 1048576).toLocaleString('id-ID', { maximumFractionDigits: 1 })} MB`
 }
 
 export function localDateStr(d) {

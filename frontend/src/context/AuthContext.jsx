@@ -8,7 +8,7 @@ export function AuthProvider({ children }) {
     const saved = localStorage.getItem('user')
     return saved ? JSON.parse(saved) : null
   })
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(Boolean(user))
 
   // Verify cookie session on mount
   useEffect(() => {
@@ -16,6 +16,8 @@ export function AuthProvider({ children }) {
       setUser(null)
       localStorage.removeItem('user')
     })
+    // Tamu tidak punya sesi untuk diperiksa.
+    if (!localStorage.getItem('user')) return
     const verifySession = async () => {
       try {
         const { data } = await client.get('/auth/me')
@@ -50,6 +52,12 @@ export function AuthProvider({ children }) {
     return data
   }
 
+  const muatUlangUser = async () => {
+    const { data } = await client.get('/auth/me')
+    localStorage.setItem('user', JSON.stringify(data))
+    setUser(data)
+  }
+
   const logout = async () => {
     try {
       await client.post('/auth/logout')
@@ -61,7 +69,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, login, register, logout, loading }}>
+    <AuthContext.Provider value={{ user, login, register, logout, loading, muatUlangUser }}>
       {children}
     </AuthContext.Provider>
   )

@@ -1,19 +1,20 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import client from '../api/client'
+import { extractError } from '../api/extractError'
 import { notifyDataChanged } from '../utils/dashboardStore'
 import { useAuth } from '../context/AuthContext'
-import { formatRupiah } from '../utils/formatters'
 
 const PAGE_LABELS = {
   '/dashboard': 'Dashboard',
   '/akun': 'Akun (COA)',
   '/jurnal': 'Jurnal Umum',
+  '/buku-besar': 'Buku Besar',
   '/laporan': 'Laporan Keuangan',
   '/tutup-buku': 'Tutup Buku',
   '/upload': 'Upload File',
   '/pajak': 'Kalkulator Pajak',
-  '/spt': 'SPT Tahunan',
+  '/spt': 'SPT Tahunan Orang Pribadi',
   '/knowledge': 'Knowledge Base',
   '/notif-admin': 'Kirim Notifikasi',
   '/admin': 'Dashboard Admin',
@@ -183,7 +184,7 @@ export default function useChatbot() {
     setFollowUpSuggestions([])
     setMessages(prev => [...prev, {
       role: 'assistant',
-      content: 'Mode konsultasi pajak aktif. Silakan tanya soal pajak.',
+      content: 'Silakan tanya soal pajak. Sebutkan omzet dan bentuk usaha kalau ingin dihitungkan.',
       time: formatTime(),
     }])
   }, [])
@@ -193,7 +194,7 @@ export default function useChatbot() {
     taxConsultRef.current = null
     setMessages(prev => [...prev, {
       role: 'assistant',
-      content: 'Konsultasi pajak dibatalkan. Silakan tanyakan hal lain kapan saja.',
+      content: 'Konsultasi pajak selesai.',
       time: formatTime(),
     }])
   }, [])
@@ -227,10 +228,9 @@ export default function useChatbot() {
         ])
       }
     } catch (err) {
-      const detail = err?.response?.data?.detail
       setMessages(prev => [...prev, {
         role: 'assistant',
-        content: `Gagal menjawab konsultasi pajak${detail ? `: ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : '.'}`,
+        content: extractError(err, 'Pertanyaan pajak belum bisa dijawab. Coba lagi.'),
         time: formatTime(),
       }])
     } finally {
@@ -238,8 +238,33 @@ export default function useChatbot() {
     }
     return true
   }, [])
+  const commitUpload = useCallback(async (uploadId) => {
+    if (!uploadId) return
+    setLoading(true)
 
-  // --- Send text message (with smart transaction detection + pending file) ---
+    try {
+      const { data } = await client.post(`/upload/${uploadId}/commit`)
+      setLastUploadId(null)
+      lastUploadIdRef.current = null
+
+      setMessages(prev => [...prev, {
+        role: 'assistant',
+        content: `${data.journal_count} jurnal dari berkas ini tersimpan. Laporan dan ringkasan ikut diperbarui.`,
+        time: formatTime(),
+      }])
+      notifyDataChanged()
+      setFollowUpSuggestions([])
+    } catch (err) {
+      setMessages(prev => [...prev, {
+        role: 'assistant',
+        content: extractError(err, 'Berkas belum bisa disimpan. Coba lagi.'),
+        time: formatTime(),
+      }])
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
   const send = useCallback(async (text = input, overrideUploadId = null) => {
     const message = (text ?? '').trim()
     const file = pendingFileRef.current
@@ -267,7 +292,7 @@ export default function useChatbot() {
       } catch (err) {
         setMessages(prev => [...prev, {
           role: 'assistant',
-          content: `Gagal upload file: ${err?.response?.data?.detail || err.message}`,
+          content: extractError(err, 'Berkas belum bisa diunggah. Coba lagi.'),
           time: formatTime(),
         }])
         setPendingFile(null)
@@ -300,9 +325,9 @@ export default function useChatbot() {
     const isUpdate = updateKeywords.some(kw => message.toLowerCase().includes(kw))
     if (isUpdate) {
       // Cari transaction message terakhir dengan status 'ready'
-      const lastTxIdx = messages.findLastIndex(m => m.transaction?.status === 'ready')
+      const lastTxIdx = messagesRef.current.findLastIndex(m => m.transaction?.status === 'ready')
       if (lastTxIdx !== -1) {
-        const lastTxMsg = messages[lastTxIdx]
+        const lastTxMsg = messagesRef.current[lastTxIdx]
         setMessages(prev => [...prev, { role: 'user', content: message, time: formatTime() }])
         setInput('')
         setFollowUpSuggestions([])
@@ -324,14 +349,11 @@ export default function useChatbot() {
           ))
           setMessages(prev => [...prev, {
             role: 'assistant',
-            content: 'Jurnal sudah diperbarui! Silakan review dan klik **Simpan Jurnal**.',
+            content: 'Jurnalnya sudah diubah. Periksa lagi, lalu simpan.',
             time: formatTime(),
           }])
         } catch (err) {
-          const detail = err?.response?.data?.detail
-          let msg = 'Gagal memperbarui jurnal.'
-          if (detail) msg += '\n\nDetail: ' + (typeof detail === 'string' ? detail : JSON.stringify(detail))
-          setMessages(prev => [...prev, { role: 'assistant', content: msg, time: formatTime() }])
+          setMessages(prev => [...prev, { role: 'assistant', content: extractError(err, 'Jurnal belum bisa diubah. Coba lagi.'), time: formatTime() }])
         } finally {
           setLoading(false)
         }
@@ -358,7 +380,7 @@ export default function useChatbot() {
           // Berhasil diparsing — tampilkan UI konfirmasi
           setMessages(prev => [...prev, {
             role: 'assistant',
-            content: `Saya sudah menganalisis transaksi ini. Berikut jurnal yang akan dibuat:`,
+            content: 'Ini jurnal yang akan dibuat. Periksa dulu sebelum disimpan.',
             time: formatTime(),
             transaction: {
               deskripsi: data.deskripsi,
@@ -420,15 +442,14 @@ export default function useChatbot() {
           const sum = ov.data?.summary
           if (sum) {
             summaryCard = {
-              title: '📊 Ringkasan Data Keuangan Anda',
-              metrics: [
-                { label: 'Saldo Kas', value: formatRupiah(sum.saldo_kas), color: '#38BDF8' },
-                { label: 'Saldo Bank', value: formatRupiah(sum.saldo_bank), color: sum.saldo_bank < 0 ? '#F87171' : '#2DD4BF' },
-                { label: `Pendapatan (${sum.tanggal_per ? sum.tanggal_per.slice(0, 7) : 'Bulan Ini'})`, value: formatRupiah(sum.pendapatan_bulan_ini), color: '#10B981' },
-                { label: 'Beban Bulan Ini', value: formatRupiah(sum.beban_bulan_ini), color: '#F87171' },
-                { label: 'Laba / Rugi Bersih', value: formatRupiah(sum.laba_rugi_bulan_ini), color: sum.laba_rugi_bulan_ini >= 0 ? '#10B981' : '#F87171' },
-                { label: 'Total Kas & Bank', value: formatRupiah(sum.total_kas_dan_bank), color: 'var(--color-brand-soft)' }
-              ]
+              judul: `Catatan per ${sum.tanggal_per}`,
+              baris: [
+                { label: 'Kas', nilai: sum.saldo_kas },
+                { label: 'Bank', nilai: sum.saldo_bank },
+                { label: 'Pendapatan bulan ini', nilai: sum.pendapatan_bulan_ini },
+                { label: 'Beban bulan ini', nilai: sum.beban_bulan_ini },
+                { label: 'Laba bulan ini', nilai: sum.laba_rugi_bulan_ini },
+              ],
             }
           }
         } catch {
@@ -445,25 +466,15 @@ export default function useChatbot() {
         time: formatTime(),
       }])
     } catch (err) {
-      const detail = err?.response?.data?.detail
-      let msg = 'Maaf, terjadi kesalahan saat memproses pesan.'
-      if (err.response?.status === 413) {
-        msg = '📦 Data terlalu besar untuk diproses sekaligus. Coba pertanyaan yang lebih spesifik, misalnya:\n- "Berapa total penjualan dari data ini?"\n- "Ringkasan 10 transaksi teratas"\n- "Breakdown per kategori"'
-      } else if (detail) {
-        msg += '\n\nDetail: ' + (typeof detail === 'string' ? detail : JSON.stringify(detail))
-      } else if (err.code === 'ECONNABORTED' || err.message?.includes('timeout')) {
-        msg = '⏱️ Permintaan terlalu lama merespons (timeout). Coba pertanyaan yang lebih singkat.'
-      } else if (!err.response) {
-        msg = '🔌 Tidak dapat terhubung ke server. Pastikan backend sedang berjalan.'
-      }
+      const msg = err.response?.status === 413
+        ? 'Datanya terlalu banyak untuk dijawab sekaligus. Coba tanyakan yang lebih khusus, misalnya:\n- "Berapa total penjualan dari data ini?"\n- "Tampilkan 10 transaksi terbesar"\n- "Berapa beban per kelompok?"'
+        : extractError(err, 'Pesan belum bisa diproses. Coba lagi.')
       setMessages(prev => [...prev, { role: 'assistant', content: msg, time: formatTime() }])
     } finally {
       setLoading(false)
     }
     return true
-  }, [input, loading, location.pathname, handleTaxConsultMessage])
-
-  // --- Confirm and save a parsed transaction as journal ---
+  }, [input, loading, location.pathname, handleTaxConsultMessage, commitUpload])
   const confirmTransaction = useCallback(async (transaction) => {
     if (!transaction || loading) return
     setLoading(true)
@@ -490,33 +501,26 @@ export default function useChatbot() {
       // Add success message
       setMessages(prev => [...prev, {
         role: 'assistant',
-        content: `✅ **Jurnal berhasil disimpan!**\n\n` +
-          `📄 No. Bukti: *${data.no_bukti}*\n` +
-          `📝 ${transaction.deskripsi}\n` +
-          `📅 ${transaction.tanggal}\n\n` +
-          `Data sudah masuk ke pembukuan dan dashboard.`,
+        content: `Jurnal tersimpan dengan nomor bukti **${data.no_bukti}**. Laporan dan ringkasan ikut diperbarui.`,
         time: formatTime(),
       }])
 
-      // Tambah follow-up suggestions
+      notifyDataChanged()
       setFollowUpSuggestions([
         { text: 'Catat transaksi lain', icon: 'ReceiptText' },
         { text: 'Tampilkan neraca saldo', icon: 'Landmark' },
         { text: 'Ringkasan keuangan saya', icon: 'TrendingUp' },
       ])
     } catch (err) {
-      const msg = err?.response?.data?.detail || 'Gagal menyimpan jurnal'
       setMessages(prev => [...prev, {
         role: 'assistant',
-        content: `❌ Gagal menyimpan jurnal: ${msg}`,
+        content: extractError(err, 'Jurnal belum bisa disimpan. Coba lagi.'),
         time: formatTime(),
       }])
     } finally {
       setLoading(false)
     }
   }, [loading])
-
-  // --- Reject/cancel a parsed transaction ---
   const rejectTransaction = useCallback((transaction) => {
     setMessages(prev => prev.map(m =>
       m.transaction && m.transaction.deskripsi === transaction.deskripsi
@@ -529,8 +533,6 @@ export default function useChatbot() {
       time: formatTime(),
     }])
   }, [])
-
-  // --- Explicitly parse as transaction (from "Catat transaksi" button) ---
   const parseTransaction = useCallback(async (text = input) => {
     const message = (text ?? '').trim()
     if (!message || loading) return false
@@ -544,7 +546,7 @@ export default function useChatbot() {
       if (data.detail && data.detail.length > 0) {
         setMessages(prev => [...prev, {
           role: 'assistant',
-          content: `Saya sudah menganalisis transaksi ini. Berikut jurnal yang akan dibuat:`,
+          content: 'Ini jurnal yang akan dibuat. Periksa dulu sebelum disimpan.',
           time: formatTime(),
           transaction: {
             deskripsi: data.deskripsi,
@@ -563,28 +565,15 @@ export default function useChatbot() {
         }])
       }
     } catch (err) {
-      const detail = err?.response?.data?.detail
-      let msg = 'Terjadi kesalahan saat memproses transaksi.'
-      if (detail) {
-        msg += '\n\nDetail: ' + (typeof detail === 'string' ? detail : JSON.stringify(detail))
-      } else if (err.code === 'ECONNABORTED' || err.message?.includes('timeout')) {
-        msg = '⏱️ Permintaan terlalu lama merespons (timeout). Coba lagi.'
-      } else if (!err.response) {
-        msg = '🔌 Tidak dapat terhubung ke server. Pastikan backend sedang berjalan.'
-      }
-      setMessages(prev => [...prev, { role: 'assistant', content: msg, time: formatTime() }])
+      setMessages(prev => [...prev, { role: 'assistant', content: extractError(err, 'Transaksi belum bisa diproses. Coba lagi.'), time: formatTime() }])
     } finally {
       setLoading(false)
     }
     return true
   }, [input, loading])
-
-  // --- Send follow-up suggestion ---
   const sendFollowUp = useCallback((text) => {
     send(text)
   }, [send])
-
-  // --- Upload file (GPT-style) ---
   const uploadAndParse = useCallback(async (file) => {
     if (!file || loading) return
     const userMsg = {
@@ -613,13 +602,7 @@ export default function useChatbot() {
       ))
 
       // File is now STAGED — user can chat about it
-      let content = `✅ File **${file.name}** berhasil diupload!\n\n` +
-        `📊 Data sudah siap dianalisis. Kamu bisa bertanya tentang isi data ini sebelum disimpan ke jurnal.\n\n` +
-        `💡 Coba tanya:\n` +
-        `- "Jelaskan isi data ini"\n` +
-        `- "Berapa total transaksi?"\n` +
-        `- "Akun mana yang paling banyak?"\n\n` +
-        `Ketik **"simpan"** atau **"masukkan ke jurnal"** jika sudah selesai menganalisis.`
+      const content = `Berkas **${file.name}** siap ditanyakan. Isinya baru masuk jurnal setelah Anda menyimpannya.`
 
       // Fetch follow-up suggestions
       try {
@@ -631,15 +614,13 @@ export default function useChatbot() {
     } catch (err) {
       setMessages(prev => [...prev, {
         role: 'assistant',
-        content: `Gagal upload file: ${err?.response?.data?.detail || err.message}`,
+        content: extractError(err, 'Berkas belum bisa diunggah. Coba lagi.'),
         time: formatTime(),
       }])
     } finally {
       setLoading(false)
     }
   }, [loading])
-
-  // --- Parse multi-transaction dataset from chat text ---
   const parseDataset = useCallback(async (text = input) => {
     const message = (text ?? '').trim()
     if (!message || loading) return false
@@ -666,23 +647,12 @@ export default function useChatbot() {
         }])
       }
     } catch (err) {
-      const detail = err?.response?.data?.detail
-      let msg = 'Terjadi kesalahan saat memproses dataset.'
-      if (detail) {
-        msg += '\n\nDetail: ' + (typeof detail === 'string' ? detail : JSON.stringify(detail))
-      } else if (err.code === 'ECONNABORTED' || err.message?.includes('timeout')) {
-        msg = '⏱️ Permintaan terlalu lama merespons (timeout). Dataset mungkin terlalu besar.'
-      } else if (!err.response) {
-        msg = '🔌 Tidak dapat terhubung ke server. Pastikan backend sedang berjalan.'
-      }
-      setMessages(prev => [...prev, { role: 'assistant', content: msg, time: formatTime() }])
+      setMessages(prev => [...prev, { role: 'assistant', content: extractError(err, 'Berkas belum bisa diproses. Coba lagi.'), time: formatTime() }])
     } finally {
       setLoading(false)
     }
     return true
   }, [input, loading])
-
-  // --- Confirm and save dataset as journals ---
   const createDataset = useCallback(async (items) => {
     if (!items || items.length === 0) return
     setLoading(true)
@@ -691,22 +661,20 @@ export default function useChatbot() {
       const { data } = await client.post('/chatbot/create-dataset', { items })
       setMessages(prev => [...prev, {
         role: 'assistant',
-        content: `✅ **${data.total} jurnal** berhasil disimpan!\n\n` +
-          data.journals.map(j => `- ${j.no_bukti}`).join('\n') +
-          '\n\nData sudah masuk ke pembukuan dan dashboard.',
+        content: `${data.total} jurnal tersimpan:\n\n` +
+          data.journals.map(j => `- ${j.no_bukti}`).join('\n'),
         time: formatTime(),
       }])
-      // Update the dataset message status
+      notifyDataChanged()
       setMessages(prev => prev.map(m =>
         m.dataset && m.dataset.items === items
           ? { ...m, dataset: { ...m.dataset, status: 'saved' } }
           : m
       ))
     } catch (err) {
-      const msg = err?.response?.data?.detail || 'Gagal menyimpan dataset'
       setMessages(prev => [...prev, {
         role: 'assistant',
-        content: `❌ Gagal menyimpan: ${msg}`,
+        content: extractError(err, 'Transaksi belum bisa disimpan. Coba lagi.'),
         time: formatTime(),
       }])
     } finally {
@@ -756,8 +724,6 @@ export default function useChatbot() {
     pendingFileRef.current = null
     try { localStorage.removeItem(ACTIVE_KEY) } catch { /* ignore */ }
   }, [saveCurrentToHistory, ACTIVE_KEY])
-
-  // --- Load a saved conversation into the active chat ---
   const loadConversation = useCallback((id) => {
     const target = conversationsRef.current.find(c => c.id === id)
     if (!target) return
@@ -773,8 +739,6 @@ export default function useChatbot() {
       conversationId: id,
     })
   }, [ACTIVE_KEY])
-
-  // --- Delete a saved conversation from history ---
   const deleteConversation = useCallback((id) => {
     if (activeConversationRef.current === id) activeConversationRef.current = null
     setConversations(prev => {
@@ -783,37 +747,6 @@ export default function useChatbot() {
       return next
     })
   }, [HISTORY_KEY])
-
-  // --- Commit staged upload → jurnal ---
-  const commitUpload = useCallback(async (uploadId) => {
-    if (!uploadId) return
-    setLoading(true)
-
-    try {
-      const { data } = await client.post(`/upload/${uploadId}/commit`)
-      setLastUploadId(null)
-      lastUploadIdRef.current = null
-
-      setMessages(prev => [...prev, {
-        role: 'assistant',
-        content: `✅ **Data berhasil disimpan ke jurnal!**\n\n` +
-          `📊 ${data.journal_count} jurnal dibuat.\n\n` +
-          `Data sudah masuk ke pembukuan dan dashboard.`,
-        time: formatTime(),
-      }])
-      notifyDataChanged()
-      setFollowUpSuggestions([])
-    } catch (err) {
-      const msg = err?.response?.data?.detail || 'Gagal menyimpan data ke jurnal'
-      setMessages(prev => [...prev, {
-        role: 'assistant',
-        content: `❌ Gagal menyimpan: ${msg}`,
-        time: formatTime(),
-      }])
-    } finally {
-      setLoading(false)
-    }
-  }, [])
 
   const setSuggestion = useCallback((text) => {
     setInput(text)
