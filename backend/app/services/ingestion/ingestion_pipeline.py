@@ -90,10 +90,12 @@ def _ingest_markdown_text(
     markdown_text: str,
     judul: str,
     category_override: str | None = None,
+    owner_id: str | None = None,
 ) -> int:
     """
     Pipeline RAG: chunk -> embed -> simpan ke Qdrant + Postgres.
     Mengembalikan jumlah chunk yang berhasil disimpan.
+    Tanpa `owner_id`, chunk hanya bisa dicari oleh pengunggah file.
 
     Vektor bisa dibuat di backend (embed_chunks) atau oleh Qdrant Cloud
     Inference, tergantung EMBEDDING_PROVIDER.
@@ -128,6 +130,7 @@ def _ingest_markdown_text(
             {
                 "content": c.content,
                 "heading": c.heading,
+                "owner_id": owner_id or uploaded_file.uploaded_by_id,
                 "source_file_id": meta.source_file_id,
                 "source_filename": meta.source_filename,
                 "chunk_index": meta.chunk_index,
@@ -346,7 +349,14 @@ def ingest_static_markdown(
     try:
         _update_status(db, uploaded_file, StatusUpload.PROCESSING)
         judul = Path(uploaded_file.original_filename).stem
-        jumlah_chunk = _ingest_markdown_text(db, uploaded_file, markdown_text, judul, category_override=category)
+        jumlah_chunk = _ingest_markdown_text(
+            db,
+            uploaded_file,
+            markdown_text,
+            judul,
+            category_override=category,
+            owner_id=qdrant_service.OWNER_PUBLIC,
+        )
         _update_status(db, uploaded_file, StatusUpload.INGESTED)
         logger.info("Ingestion knowledge base '%s': %d chunk tersimpan.", uploaded_file.original_filename, jumlah_chunk)
         return uploaded_file

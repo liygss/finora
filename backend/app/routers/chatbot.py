@@ -10,7 +10,8 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.accounting.jurnal_umum import JurnalDetailInputDTO, JurnalError
+from app.accounting.akun import list_all_akun_aktif
+from app.accounting.jurnal_umum import JurnalDetailInputDTO, JurnalError, next_no_bukti
 from app.accounting.jurnal_umum import buat_jurnal as service_buat_jurnal
 from app.accounting import tax_engine
 from app.config.logging import get_logger
@@ -21,7 +22,7 @@ from app.database.database import (
     get_db,
     get_database_size_mb,
 )
-from app.database.models import Akun, User
+from app.database.models import User
 from app.llm.embedding_service import is_embedding_ready
 from app.llm.ollama_service import OllamaError, chat_completion
 from app.middleware.auth import require_active_user
@@ -700,9 +701,9 @@ class CreateJournalRequest(BaseModel):
     detail: list[dict]
 
 
-def _build_account_list_text(db: Session) -> str:
-    """Build a simple text list of all active accounts for LLM context."""
-    akun_list = db.query(Akun).filter(Akun.is_active.is_(True)).order_by(Akun.kode_akun).all()
+def _build_account_list_text(db: Session, user_id: str) -> str:
+    """Build a simple text list of the user's active accounts for LLM context."""
+    akun_list = list_all_akun_aktif(db, user_id)
     lines = []
     for a in akun_list:
         lines.append(f"{a.kode_akun} | {a.nama_akun} | {a.kategori.value} | {a.saldo_normal.value}")
@@ -773,7 +774,7 @@ async def parse_transaction(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_active_user),
 ) -> ParseTransactionResponse:
-    account_list_text = _build_account_list_text(db)
+    account_list_text = _build_account_list_text(db, current_user.id)
     system_prompt = PARSE_TRANSACTION_PROMPT.replace("{accounts}", account_list_text)
 
     try:
@@ -818,7 +819,7 @@ async def parse_transaction(
         )
 
     # Validate account codes exist
-    valid_codes = {a.kode_akun for a in db.query(Akun.kode_akun).filter(Akun.is_active.is_(True)).all()}
+    valid_codes = {a.kode_akun for a in list_all_akun_aktif(db, current_user.id)}
     detail = []
     for line in parsed.get("detail", []):
         kode = line.get("kode_akun", "")
@@ -845,15 +846,7 @@ async def create_journal_from_chat(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_active_user),
 ) -> dict:
-    from app.database.models import JurnalUmum
-
-    # Generate no_bukti
-    today = date.today()
-    count_today = db.query(JurnalUmum).filter(
-        JurnalUmum.created_by_id == current_user.id,
-        JurnalUmum.tanggal == today,
-    ).count()
-    no_bukti = f"CHT-{today.strftime('%Y%m%d')}-{count_today + 1:03d}"
+    no_bukti = next_no_bukti(db, f"CHT-{date.today():%Y%m%d}", current_user.id)
 
     detail_dto = []
     for d in payload.detail:
@@ -954,7 +947,7 @@ async def parse_dataset(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_active_user),
 ) -> ParseDatasetResponse:
-    account_list_text = _build_account_list_text(db)
+    account_list_text = _build_account_list_text(db, current_user.id)
     system_prompt = PARSE_DATASET_PROMPT.replace("{accounts}", account_list_text)
 
     try:
@@ -992,7 +985,7 @@ async def parse_dataset(
         logger.warning("parse-dataset: LLM output bukan JSON valid: %s", result[:200])
         return ParseDatasetResponse(items=[], raw_response=result)
 
-    valid_codes = {a.kode_akun for a in db.query(Akun.kode_akun).filter(Akun.is_active.is_(True)).all()}
+    valid_codes = {a.kode_akun for a in list_all_akun_aktif(db, current_user.id)}
     items = []
     for item in parsed.get("items", []):
         detail = []
@@ -1023,17 +1016,9 @@ async def create_dataset(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_active_user),
 ) -> CreateDatasetResponse:
-    from app.database.models import JurnalUmum
-
-    today = date.today()
-    base_count = db.query(JurnalUmum).filter(
-        JurnalUmum.created_by_id == current_user.id,
-        JurnalUmum.tanggal == today,
-    ).count()
-
     journals = []
-    for idx, item in enumerate(payload.items):
-        no_bukti = f"CHT-{today.strftime('%Y%m%d')}-{base_count + idx + 1:03d}"
+    for item in payload.items:
+        no_bukti = next_no_bukti(db, f"CHT-{date.today():%Y%m%d}", current_user.id)
         detail_dto = []
         for d in item.detail:
             detail_dto.append(JurnalDetailInputDTO(
@@ -1249,7 +1234,7 @@ async def update_transaction(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_active_user),
 ) -> dict:
-    account_list_text = _build_account_list_text(db)
+    account_list_text = _build_account_list_text(db, current_user.id)
     system_prompt = UPDATE_TRANSACTION_PROMPT.replace("{accounts}", account_list_text)
 
     user_content = (
@@ -1293,7 +1278,7 @@ async def update_transaction(
         return payload.current_transaction
 
     # Validate account codes exist
-    valid_codes = {a.kode_akun for a in db.query(Akun.kode_akun).filter(Akun.is_active.is_(True)).all()}
+    valid_codes = {a.kode_akun for a in list_all_akun_aktif(db, current_user.id)}
     detail = []
     for line in parsed.get("detail", []):
         kode = line.get("kode_akun", "")

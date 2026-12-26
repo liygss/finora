@@ -16,6 +16,7 @@ from qdrant_client.models import (
     Document,
     FieldCondition,
     Filter,
+    MatchAny,
     MatchValue,
     PointStruct,
     VectorParams,
@@ -33,10 +34,16 @@ logger = get_logger(__name__)
 BATCH_SIZE = 50
 
 
-def _build_filter(category: str | None) -> Filter | None:
-    if not category:
-        return None
-    return Filter(must=[FieldCondition(key="category", match=MatchValue(value=category))])
+# Nilai owner_id untuk dokumen knowledge base; dokumen lain memakai id pemiliknya.
+OWNER_PUBLIC = "public"
+
+
+def _build_filter(user_id: str | None, category: str | None) -> Filter:
+    owners = [OWNER_PUBLIC, user_id] if user_id else [OWNER_PUBLIC]
+    conditions = [FieldCondition(key="owner_id", match=MatchAny(any=owners))]
+    if category:
+        conditions.append(FieldCondition(key="category", match=MatchValue(value=category)))
+    return Filter(must=conditions)
 
 
 def _to_results(points) -> list[dict]:
@@ -49,9 +56,9 @@ def _filter_by_score(results: list[dict]) -> list[dict]:
 
 def _ensure_payload_indexes(client) -> None:
     """Buat payload index supaya query/filter field payload cepat dan valid:
-    'category' (filter kategori/mis. tax) dan 'source_file_id' (dipakai
+    'owner_id' (pembatas pemilik), 'category' (mis. tax) dan 'source_file_id' (dipakai
     delete_by_source_file saat file dihapus/di-reupload)."""
-    for field_name in ("category", "source_file_id"):
+    for field_name in ("owner_id", "category", "source_file_id"):
         try:
             client.create_payload_index(
                 collection_name=settings.QDRANT_COLLECTION_NAME,
@@ -82,8 +89,8 @@ def upsert_chunks(
 ) -> list[str]:
     """
     Simpan banyak chunk sekaligus. `payloads[i]` minimal berisi:
-        {"content": str, "source_file_id": str, "source_filename": str,
-         "chunk_index": int, "category": str}
+        {"content": str, "owner_id": str, "source_file_id": str,
+         "source_filename": str, "chunk_index": int, "category": str}
     Mengembalikan list qdrant_point_id (uuid string) sesuai urutan input.
     """
     ensure_collection()
@@ -108,6 +115,7 @@ def search(
     query_vector: list[float],
     top_k: int | None = None,
     category: str | None = None,
+    user_id: str | None = None,
 ) -> list[dict]:
     """Cari chunk paling mirip dari vektor yang sudah dihitung backend."""
     ensure_collection()
@@ -117,7 +125,7 @@ def search(
         collection_name=settings.QDRANT_COLLECTION_NAME,
         query=query_vector,
         limit=top_k or settings.TOP_K_RETRIEVAL,
-        query_filter=_build_filter(category),
+        query_filter=_build_filter(user_id, category),
         with_payload=True,
     ).points
     return _filter_by_score(_to_results(results))
@@ -127,6 +135,7 @@ def search_by_text(
     query: str,
     top_k: int | None = None,
     category: str | None = None,
+    user_id: str | None = None,
 ) -> list[dict]:
     """Cari chunk paling mirip dari teks mentah.
 
@@ -140,7 +149,7 @@ def search_by_text(
         collection_name=settings.QDRANT_COLLECTION_NAME,
         query=Document(text=query, model=settings.QDRANT_INFERENCE_MODEL),
         limit=top_k or settings.TOP_K_RETRIEVAL,
-        query_filter=_build_filter(category),
+        query_filter=_build_filter(user_id, category),
         with_payload=True,
     ).points
     return _filter_by_score(_to_results(results))
@@ -153,8 +162,8 @@ def upsert_documents(
     """Simpan chunk ke Qdrant, dengan Qdrant yang membuat vektornya sendiri.
 
     Dipakai saat EMBEDDING_PROVIDER=qdrant. `payloads[i]` minimal berisi:
-        {"content": str, "source_file_id": str, "source_filename": str,
-         "chunk_index": int, "category": str}
+        {"content": str, "owner_id": str, "source_file_id": str,
+         "source_filename": str, "chunk_index": int, "category": str}
     """
     if len(contents) != len(payloads):
         raise ValueError(

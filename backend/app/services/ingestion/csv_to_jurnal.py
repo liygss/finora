@@ -25,6 +25,7 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session
 
+from app.accounting.akun import list_all_akun_aktif
 from app.config.logging import get_logger
 from app.config.settings import settings
 from app.database.models import Akun, JurnalDetail, JurnalUmum, JenisJurnal, TutupBuku
@@ -746,7 +747,7 @@ def auto_journal_from_dataframe(
         logger.info("Kolom 'jenis' tidak ditemukan, default ke 'masuk' per transaksi.")
 
     # --- Pre-fetch: semua akun aktif ---
-    akun_rows: list[Akun] = db.query(Akun).filter(Akun.is_active.is_(True)).all()
+    akun_rows = list_all_akun_aktif(db, user_id)
     akun_map: dict[str, str] = {a.kode_akun: a.id for a in akun_rows}
     name_to_code: dict[str, str] = _build_name_to_code_map(akun_rows)
 

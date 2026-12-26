@@ -4,9 +4,10 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.accounting.akun import tambah_akun_yang_belum_ada
 from app.config.logging import get_logger
 from app.database.database import get_db
-from app.database.models import Akun, KategoriAkun, SaldoNormal, User
+from app.database.models import KategoriAkun, SaldoNormal, User
 from app.middleware.auth import require_active_user
 from app.database.migration import COA_TEMPLATES
 
@@ -112,28 +113,14 @@ def apply_coa_template(
             detail=f"Template '{payload.template_id}' tidak ditemukan. Pilih: {', '.join(COA_TEMPLATES.keys())}",
         )
 
-    existing_codes = {a.kode_akun for a in db.query(Akun.kode_akun).all()}
-    new_accounts = []
-    for kode, nama, kategori, sub, saldo_normal in template["accounts"]:
-        if kode not in existing_codes:
-            new_accounts.append(Akun(
-                kode_akun=kode,
-                nama_akun=nama,
-                kategori=kategori,
-                sub_kategori=sub,
-                saldo_normal=saldo_normal,
-            ))
-    if new_accounts:
-        db.add_all(new_accounts)
-        db.commit()
-        logger.info("Setup: applied template '%s' — %d akun ditambahkan", payload.template_id, len(new_accounts))
-    else:
-        logger.info("Setup: template '%s' applied, semua akun sudah ada", payload.template_id)
+    accounts_added = tambah_akun_yang_belum_ada(db, current_user.id, template["accounts"])
+    db.commit()
+    logger.info("Setup: template '%s' diterapkan, %d akun ditambahkan", payload.template_id, accounts_added)
 
     return {
         "status": "ok",
         "message": f"Template '{template['name']}' berhasil diterapkan",
-        "accounts_added": len(new_accounts),
+        "accounts_added": accounts_added,
     }
 
 
@@ -152,31 +139,21 @@ def apply_custom_coa(
     kategori_map = {k.value: k for k in KategoriAkun}
     saldo_map = {s.value: s for s in SaldoNormal}
 
-    existing_codes = {a.kode_akun for a in db.query(Akun.kode_akun).all()}
-    new_accounts = []
+    akun_valid = []
     for acc in payload.accounts:
-        if acc.kode_akun in existing_codes:
-            continue
         kategori = kategori_map.get(acc.kategori.upper())
         saldo = saldo_map.get(acc.saldo_normal.upper())
         if not kategori or not saldo:
             continue
-        new_accounts.append(Akun(
-            kode_akun=acc.kode_akun,
-            nama_akun=acc.nama_akun,
-            kategori=kategori,
-            sub_kategori=acc.sub_kategori,
-            saldo_normal=saldo,
-        ))
-    if new_accounts:
-        db.add_all(new_accounts)
-        db.commit()
-        logger.info("Setup: custom COA — %d akun ditambahkan", len(new_accounts))
+        akun_valid.append((acc.kode_akun, acc.nama_akun, kategori, acc.sub_kategori, saldo))
+    accounts_added = tambah_akun_yang_belum_ada(db, current_user.id, akun_valid)
+    db.commit()
+    logger.info("Setup: custom COA, %d akun ditambahkan", accounts_added)
 
     return {
         "status": "ok",
-        "message": f"{len(new_accounts)} akun custom berhasil disimpan",
-        "accounts_added": len(new_accounts),
+        "message": f"{accounts_added} akun custom berhasil disimpan",
+        "accounts_added": accounts_added,
     }
 
 

@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from app.database.models import StatusUpload, UploadedFile
+from app.database.models import StatusUpload, UploadedFile, User
 
 CSV_TRANSAKSI = (
     "Tanggal,Keterangan,Debit,Kredit\n"
@@ -27,7 +27,7 @@ CSV_TRANSAKSI = (
 ).encode()
 
 
-def _seed_coa(db) -> None:
+def _seed_coa(db, user_id: str) -> None:
     """Seed chart of accounts supaya auto-jurnal bisa membuat jurnal.
 
     Pola yang sama dipakai tests/test_csv_tolerant.py.
@@ -39,6 +39,7 @@ def _seed_coa(db) -> None:
     with open(coa_path, encoding="utf-8") as f:
         for row in csv.DictReader(f):
             db.add(Akun(
+                user_id=user_id,
                 kode_akun=row["kode_akun"].strip(),
                 nama_akun=row["nama_akun"].strip(),
                 kategori=KategoriAkun(row["kategori"].strip()),
@@ -49,10 +50,11 @@ def _seed_coa(db) -> None:
     db.commit()
 
 
-@pytest.fixture(autouse=True)
-def seeded_coa(db):
-    """Setiap tes butuh akun ada, kalau tidak auto-jurnal menghasilkan 0 baris."""
-    _seed_coa(db)
+@pytest.fixture()
+def auth_client(auth_client, db):
+    """Pengguna tes butuh akun, kalau tidak auto-jurnal menghasilkan 0 baris."""
+    _seed_coa(db, db.query(User).filter(User.email == "test@example.com").one().id)
+    return auth_client
 
 
 @pytest.fixture()
@@ -192,7 +194,6 @@ def test_file_bytes_dibaca_sebagai_bytes_bukan_path(db, auth_client):
 def test_upload_lama_tanpa_bytes_tetap_bisa_diproses_via_path(db, auth_client, tmp_path, stub_rag):
     """File yang dibuat sebelum kolom file_bytes ada harus tetap bisa di-commit."""
     from app.middleware.auth import decode_access_token
-    from app.database.models import User
 
     path = tmp_path / "lama.csv"
     path.write_bytes(CSV_TRANSAKSI)

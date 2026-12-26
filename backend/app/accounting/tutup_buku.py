@@ -18,7 +18,8 @@ from datetime import date
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.accounting.jurnal_umum import JurnalDetailInputDTO, JurnalError, buat_jurnal
+from app.accounting.akun import get_akun_by_kode
+from app.accounting.jurnal_umum import JurnalDetailInputDTO, JurnalError, buat_jurnal, next_no_bukti
 from app.accounting.periode import get_tahun_tertutup
 from app.database.models import (
     Akun,
@@ -131,7 +132,7 @@ def _saldo_akun(db: Session, user_id: str, tahun: int, kode_akun: str) -> float:
     Dipakai untuk Prive dan modal.
     """
     start, end = _tahun_mulai(tahun), _tahun_akhir(tahun)
-    akun = db.query(Akun).filter(Akun.kode_akun == kode_akun).first()
+    akun = get_akun_by_kode(db, kode_akun, user_id)
     if akun is None:
         return 0.0
     row = (
@@ -153,16 +154,6 @@ def _saldo_akun(db: Session, user_id: str, tahun: int, kode_akun: str) -> float:
     if akun.saldo_normal == SaldoNormal.DEBIT:
         return round(total_d - total_k, 2)
     return round(total_k - total_d, 2)
-
-
-def _next_no_bukti(db: Session, prefix: str, tahun: int) -> str:
-    """Buat no. bukti urut (PBK-{tahun}-001, dst.) yang belum dipakai."""
-    for seq in range(1, 10_000):
-        no_bukti = f"{prefix}-{tahun}-{seq:03d}"
-        exists = db.query(JurnalUmum.id).filter(JurnalUmum.no_bukti == no_bukti).first()
-        if not exists:
-            return no_bukti
-    raise JurnalError("Gagal membuat nomor bukti jurnal penutup (habis).")
 
 
 def get_status(db: Session, user_id: str) -> list[TutupBukuStatusRow]:
@@ -262,7 +253,7 @@ def tutup_buku(
 
     jurnal_penutup = buat_jurnal(
         db,
-        no_bukti=_next_no_bukti(db, "PBK", tahun),
+        no_bukti=next_no_bukti(db, f"PBK-{tahun}", user_id),
         tanggal=tanggal_tutup,
         deskripsi=f"Tutup Buku Tahun {tahun}",
         detail=detail,
@@ -276,7 +267,7 @@ def tutup_buku(
     if review.prive > 0:
         jurnal_prive = buat_jurnal(
             db,
-            no_bukti=_next_no_bukti(db, "PBK", tahun),
+            no_bukti=next_no_bukti(db, f"PBK-{tahun}", user_id),
             tanggal=tanggal_tutup,
             deskripsi=f"Penutupan Prive Tahun {tahun}",
             detail=[

@@ -22,7 +22,7 @@ def _get_user(db) -> User:
     return db.query(User).filter(User.email == "test@example.com").one()
 
 
-def _seed_akun(db):
+def _seed_akun(db, user):
     akun_rows = [
         ("1-1000", "Kas", KategoriAkun.ASET, SaldoNormal.DEBIT),
         ("3-1000", "Modal Pemilik", KategoriAkun.MODAL, SaldoNormal.KREDIT),
@@ -33,7 +33,7 @@ def _seed_akun(db):
         ("5-9000", "Beban Lain-lain", KategoriAkun.BEBAN, SaldoNormal.DEBIT),
     ]
     for kode, nama, kategori, saldo_normal in akun_rows:
-        db.add(Akun(kode_akun=kode, nama_akun=nama, kategori=kategori, saldo_normal=saldo_normal, is_active=True))
+        db.add(Akun(user_id=user.id, kode_akun=kode, nama_akun=nama, kategori=kategori, saldo_normal=saldo_normal, is_active=True))
     db.commit()
 
 
@@ -53,7 +53,7 @@ def _jurnal(db, user, no_bukti, tanggal, deskripsi, lines):
 
 
 def _seed_tahun_2025(db, user):
-    _seed_akun(db)
+    _seed_akun(db, user)
     # Kas 8jt masuk dari penjualan; 3jt gaji keluar; 500rb prive.
     _jurnal(db, user, "JU-2025-001", date(2025, 6, 15), "Penjualan tunai", [
         ("1-1000", 8_000_000, 0),
@@ -124,7 +124,7 @@ class TestTutupBukuClose:
 
     def test_tutup_buku_tanpa_aktivitas_ditolak(self, auth_client, db):
         user = _get_user(db)
-        _seed_akun(db)
+        _seed_akun(db, user)
         resp = auth_client.post("/accounting/tutup-buku", json={"tahun": 2025})
         assert resp.status_code == 400
 
@@ -173,7 +173,7 @@ class TestUploadSkippedClosedYear:
         from app.services.ingestion.csv_to_jurnal import auto_journal_from_dataframe
 
         user = _get_user(db)
-        _seed_akun(db)
+        _seed_akun(db, user)
 
         # Tahun 2025 ditutup tanpa jurnal apapun.
         db.add(TutupBuku(user_id=user.id, tahun=2025, tanggal_tutup=date(2025, 12, 31), laba_bersih=0))

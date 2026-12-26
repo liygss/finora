@@ -138,12 +138,14 @@ class User(Base):
 # Chart of Accounts (Akun)
 # ---------------------------------------------------------------------------
 class Akun(Base):
-    """Daftar akun / Chart of Accounts sesuai SAK EMKM."""
+    """Daftar akun / Chart of Accounts sesuai SAK EMKM, terpisah per pengguna."""
 
     __tablename__ = "akun"
+    __table_args__ = (UniqueConstraint("user_id", "kode_akun", name="uq_akun_user_kode"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=gen_uuid)
-    kode_akun: Mapped[str] = mapped_column(String(20), unique=True, index=True, nullable=False)
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=False)
+    kode_akun: Mapped[str] = mapped_column(String(20), nullable=False)
     nama_akun: Mapped[str] = mapped_column(String(150), nullable=False)
     kategori: Mapped[KategoriAkun] = mapped_column(Enum(KategoriAkun), nullable=False)
     sub_kategori: Mapped[str | None] = mapped_column(String(100), nullable=True)
@@ -167,10 +169,13 @@ class JurnalUmum(Base):
 
     __tablename__ = "jurnal_umum"
     # index komposit: dashboard & laporan hampir selalu memfilter (created_by_id, tanggal)
-    __table_args__ = (Index("ix_jurnal_umum_created_tanggal", "created_by_id", "tanggal"),)
+    __table_args__ = (
+        Index("ix_jurnal_umum_created_tanggal", "created_by_id", "tanggal"),
+        UniqueConstraint("created_by_id", "no_bukti", name="uq_jurnal_umum_user_no_bukti"),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=gen_uuid)
-    no_bukti: Mapped[str] = mapped_column(String(50), unique=True, index=True, nullable=False)
+    no_bukti: Mapped[str] = mapped_column(String(50), nullable=False)
     tanggal: Mapped[Date] = mapped_column(Date, nullable=False, index=True)
     deskripsi: Mapped[str] = mapped_column(Text, nullable=False)
     jenis: Mapped[JenisJurnal] = mapped_column(Enum(JenisJurnal), default=JenisJurnal.UMUM)

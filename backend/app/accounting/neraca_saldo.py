@@ -76,9 +76,7 @@ def get_neraca_saldo(
         .filter(Akun.is_active.is_(True))
     )
     if user_id:
-        query = query.filter(
-            (JurnalUmum.created_by_id == user_id) | (JurnalUmum.created_by_id.is_(None))
-        )
+        query = query.filter(Akun.user_id == user_id)
     if upload_id:
         query = query.filter(JurnalUmum.sumber_upload_id == upload_id)
     if tanggal_mulai:

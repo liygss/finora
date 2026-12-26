@@ -27,6 +27,7 @@ from app.accounting import laporan_posisi_keuangan as posisi_keuangan_engine
 from app.accounting import neraca_saldo as neraca_saldo_engine
 from app.accounting import tax_engine
 from app.accounting import tutup_buku as tutup_buku_engine
+from app.accounting.akun import get_akun_by_kode
 from app.accounting.buku_besar import get_buku_besar
 from app.accounting.jurnal_umum import JurnalDetailInputDTO, JurnalError
 from app.accounting.jurnal_umum import buat_jurnal as service_buat_jurnal
@@ -71,9 +72,9 @@ logger = get_logger(__name__)
 def list_akun(
     kategori: str | None = None,
     db: Session = Depends(get_db),
-    _: User = Depends(require_active_user),
+    current_user: User = Depends(require_active_user),
 ) -> list[Akun]:
-    query = db.query(Akun).filter(Akun.is_active.is_(True))
+    query = db.query(Akun).filter(Akun.user_id == current_user.id, Akun.is_active.is_(True))
     if kategori:
         query = query.filter(Akun.kategori == kategori.upper())
     return query.order_by(Akun.kode_akun).all()
@@ -83,15 +84,14 @@ def list_akun(
 def create_akun(
     payload: AkunCreate,
     db: Session = Depends(get_db),
-    _: User = Depends(require_active_user),
+    current_user: User = Depends(require_active_user),
 ) -> Akun:
-    existing = db.query(Akun).filter(Akun.kode_akun == payload.kode_akun).first()
-    if existing:
+    if get_akun_by_kode(db, payload.kode_akun, current_user.id):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"Kode akun {payload.kode_akun} sudah dipakai",
         )
-    akun = Akun(**payload.model_dump())
+    akun = Akun(user_id=current_user.id, **payload.model_dump())
     db.add(akun)
     db.commit()
     db.refresh(akun)
@@ -217,7 +217,7 @@ def buku_besar(
     current_user: User = Depends(require_active_user),
 ) -> BukuBesarResponse:
     try:
-        hasil = get_buku_besar(db, kode_akun, tanggal_mulai, tanggal_akhir, user_id=current_user.id)
+        hasil = get_buku_besar(db, kode_akun, current_user.id, tanggal_mulai, tanggal_akhir)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     return BukuBesarResponse(**hasil.__dict__)

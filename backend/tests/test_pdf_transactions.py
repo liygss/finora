@@ -44,7 +44,7 @@ def _row(txid, tgl, tipe, kategori, deskripsi, total, debit, kredit) -> str:
     )
 
 
-def _seed_coa(db) -> None:
+def _seed_coa(db, user: User) -> None:
     from app.config.settings import settings
 
     coa_path = Path(settings.KNOWLEDGE_DIR) / "datasets" / "coa.csv"
@@ -53,6 +53,7 @@ def _seed_coa(db) -> None:
     with open(coa_path, encoding="utf-8") as f:
         for row in csv.DictReader(f):
             db.add(Akun(
+                user_id=user.id,
                 kode_akun=row["kode_akun"].strip(),
                 nama_akun=row["nama_akun"].strip(),
                 kategori=KategoriAkun(row["kategori"].strip()),
@@ -81,8 +82,9 @@ def _make_user(db) -> User:
 
 @pytest.fixture()
 def t_user(db):
-    _seed_coa(db)
-    return _make_user(db)
+    user = _make_user(db)
+    _seed_coa(db, user)
+    return user
 
 
 # ---------------------------------------------------------------------------

@@ -63,8 +63,8 @@ async def lifespan(app: FastAPI):
     # fitur yang bermasalah daripada total mati.
     try:
         create_tables()
-        seed_chart_of_accounts()
         seed_bootstrap_admin()
+        seed_chart_of_accounts()
     except Exception:
         logger.exception(
             "Inisialisasi database gagal saat startup. Endpoint yang butuh database "

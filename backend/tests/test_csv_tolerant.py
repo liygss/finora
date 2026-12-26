@@ -37,7 +37,7 @@ from app.services.ingestion.ingestion_pipeline import process_uploaded_file
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
-def _seed_coa(db) -> None:
+def _seed_coa(db, user: User) -> None:
     """Seed COA lengkap dari knowledge/datasets/coa.csv supaya semua akun
     fallback (1-1000, 4-1000, 5-9000, Beban Gaji, Kas, dst.) tersedia."""
     from app.config.settings import settings
@@ -46,6 +46,7 @@ def _seed_coa(db) -> None:
     with open(coa_path, encoding="utf-8") as f:
         for row in csv.DictReader(f):
             db.add(Akun(
+                user_id=user.id,
                 kode_akun=row["kode_akun"].strip(),
                 nama_akun=row["nama_akun"].strip(),
                 kategori=KategoriAkun(row["kategori"].strip()),
@@ -74,8 +75,9 @@ def _make_user(db) -> User:
 
 @pytest.fixture()
 def t_user(db):
-    _seed_coa(db)
-    return _make_user(db)
+    user = _make_user(db)
+    _seed_coa(db, user)
+    return user
 
 
 def _write_csv(path, rows) -> None:

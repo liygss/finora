@@ -7,9 +7,11 @@ from slowapi import Limiter
 from slowapi.util import get_remote_address
 from sqlalchemy.orm import Session
 
+from app.accounting.akun import tambah_akun_yang_belum_ada
 from app.config.logging import get_logger
 from app.config.settings import settings
 from app.database.database import get_db
+from app.database.migration import DEFAULT_CHART_OF_ACCOUNTS
 from app.database.models import PlanUser, User, utc_now
 from app.middleware.auth import (
     COOKIE_NAME,
@@ -68,6 +70,8 @@ def register(
         verification_token=verification_token,
     )
     db.add(user)
+    db.flush()
+    tambah_akun_yang_belum_ada(db, user.id, DEFAULT_CHART_OF_ACCOUNTS)
     db.commit()
     db.refresh(user)
 

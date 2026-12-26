@@ -18,8 +18,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+from app.accounting.akun import tambah_akun_yang_belum_ada
 from app.config.logging import get_logger
 from app.database.database import check_db_connection, check_qdrant_connection, get_db
+from app.database.migration import DEFAULT_CHART_OF_ACCOUNTS
 from app.database.models import PlanUser, RoleUser, User
 from app.middleware.auth import (
     hash_password,
@@ -170,6 +172,8 @@ def admin_create_user(
         maintenance_joined_at=datetime.now(timezone.utc) if payload.plan == PlanUser.MAINTENANCE else None,
     )
     db.add(user)
+    db.flush()
+    tambah_akun_yang_belum_ada(db, user.id, DEFAULT_CHART_OF_ACCOUNTS)
     db.commit()
     db.refresh(user)
     logger.info("Admin %s membuat user %s (%s)", current_user.email, user.email, user.role.value)

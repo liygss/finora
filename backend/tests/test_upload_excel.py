@@ -47,7 +47,7 @@ def _write_xls(path, rows) -> None:
     wb.save(path)
 
 
-def _seed_coa(db) -> None:
+def _seed_coa(db, user: User) -> None:
     """Seed COA lengkap dari knowledge/datasets/coa.csv supaya keyword
     mapping (csv_to_jurnal) bisa memetakan deskripsi ke kode akun dengan benar."""
     import csv
@@ -58,6 +58,7 @@ def _seed_coa(db) -> None:
     with open(coa_path, encoding="utf-8") as f:
         for row in csv.DictReader(f):
             db.add(Akun(
+                user_id=user.id,
                 kode_akun=row["kode_akun"].strip(),
                 nama_akun=row["nama_akun"].strip(),
                 kategori=KategoriAkun(row["kategori"].strip()),
@@ -86,8 +87,9 @@ def _make_user(db) -> User:
 
 @pytest.fixture()
 def excel_user(db):
-    _seed_coa(db)
-    return _make_user(db)
+    user = _make_user(db)
+    _seed_coa(db, user)
+    return user
 
 
 def _make_uploaded_file(db, user, path: str, file_type: str) -> UploadedFile:

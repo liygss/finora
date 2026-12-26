@@ -119,17 +119,21 @@ def ask(
     guardrail_note = OUT_OF_TOPIC_NOTE if is_out_of_topic(pertanyaan) else None
 
     # 1. Retrieve (knowledge base dari Qdrant)
-    retrieved = retrieve(pertanyaan, top_k=RETRIEVAL_TOP_K)
+    retrieved = retrieve(pertanyaan, top_k=RETRIEVAL_TOP_K, user_id=user_id)
 
     # 1b. Boosting kategori: kalau pertanyaan bernuansa pajak/akuntansi/aplikasi, cari
     #     juga khusus kategori tsb lalu gabungkan (dedupe) dengan hasil umum.
     domain = detect_domain(pertanyaan)
     if domain == "tax":
         for category in TAX_BOOST_CATEGORIES:
-            category_hits = retrieve(pertanyaan, top_k=CATEGORY_BOOST_TOP_K, category=category)
+            category_hits = retrieve(
+                pertanyaan, top_k=CATEGORY_BOOST_TOP_K, category=category, user_id=user_id
+            )
             retrieved = merge_chunks(retrieved, category_hits)
     elif domain in ("accounting", "app"):
-        category_hits = retrieve(pertanyaan, top_k=CATEGORY_BOOST_TOP_K, category=domain)
+        category_hits = retrieve(
+            pertanyaan, top_k=CATEGORY_BOOST_TOP_K, category=domain, user_id=user_id
+        )
         retrieved = merge_chunks(retrieved, category_hits)
 
     # 2. Rerank

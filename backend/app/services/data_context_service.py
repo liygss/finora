@@ -15,9 +15,9 @@ from datetime import date, datetime
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.accounting.akun import list_all_akun_aktif
 from app.config.logging import get_logger
 from app.database.models import (
-    Akun,
     ChatSession,
     JurnalDetail,
     JurnalUmum,
@@ -271,7 +271,7 @@ def _get_buku_besar_context(db: Session, user_id: str, question: str) -> str:
             pass
 
     # Fallback: tampilkan daftar akun aktif
-    akun_list = db.query(Akun).filter(Akun.is_active.is_(True)).order_by(Akun.kode_akun).all()
+    akun_list = list_all_akun_aktif(db, user_id)
     lines = ["## Daftar Akun Aktif (Chart of Accounts)"]
     for a in akun_list:
         lines.append(f"- {a.nama_akun} ({a.kategori.value})")
