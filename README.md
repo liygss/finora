@@ -138,6 +138,7 @@ Folder `downloads/` berada di `.gitignore` (binari besar tidak di-commit).
 | `EMBEDDING_MODEL` | `paraphrase-multilingual-MiniLM-L12-v2` | Model embedding (384 dimensi) |
 | `QDRANT_HOST` + `QDRANT_API_KEY` | — | Isi keduanya untuk Qdrant cloud; kosongkan untuk embedded lokal |
 | `QDRANT_COLLECTION_NAME` | `accounting_knowledge_v2` | Koleksi vektor (dimensi 384) |
+| `BOOTSTRAP_ADMIN_EMAIL` | kosong | Email yang dijadikan admin saat backend dijalankan; kosong = tidak ada admin otomatis |
 | `DATABASE_URL_OVERRIDE` | kosong | Opsional, untuk pakai DB lain (mis. PostgreSQL) |
 
 > Penting: dimensi embedding berubah 768 → 384. Koleksi Qdrant lama (`accounting_knowledge`) tidak kompatibel — gunakan `accounting_knowledge_v2` (default) atau hapus koleksi lama. Knowledge base di-seed ulang otomatis saat startup.

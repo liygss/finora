@@ -130,9 +130,9 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 1 hari
 
     # ---------- Bootstrap Admin ----------
-    # Email yang otomatis dijadikan ADMIN saat aplikasi pertama kali jalan
-    # (di-upgrade/dibuat bila belum ada). Bisa di-override lewat env.
-    BOOTSTRAP_ADMIN_EMAIL: str = "haidarmgn@gmail.com"
+    # Email yang otomatis dijadikan ADMIN saat aplikasi jalan (di-upgrade/dibuat
+    # bila belum ada). Kosong berarti tidak ada admin yang dibuat.
+    BOOTSTRAP_ADMIN_EMAIL: str = ""
 
     @model_validator(mode="after")
     def validate_security(self) -> "Settings":

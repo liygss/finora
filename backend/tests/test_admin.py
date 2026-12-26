@@ -7,6 +7,9 @@ registrasi user memilih paket maintenance.
 
 from datetime import datetime, timezone
 
+import pytest
+
+from app.database import migration
 from app.database.models import PlanUser, RoleUser, User
 from app.middleware.auth import hash_password
 
@@ -209,20 +212,29 @@ class TestAdminHealth:
 
 
 class TestBootstrapAdminSeed:
-    def test_promotes_existing_user(self, db):
-        from app.database.migration import seed_bootstrap_admin
+    @pytest.fixture()
+    def email_admin(self, monkeypatch):
+        monkeypatch.setattr(migration.settings, "BOOTSTRAP_ADMIN_EMAIL", "pengelola@example.com")
+        return "pengelola@example.com"
 
-        _add_user(db, email="haidarmgn@gmail.com", role=RoleUser.OWNER)
-        seed_bootstrap_admin(db=db)
-        user = db.query(User).filter(User.email == "haidarmgn@gmail.com").first()
+    def test_promotes_existing_user(self, db, email_admin):
+        _add_user(db, email=email_admin, role=RoleUser.OWNER)
+        migration.seed_bootstrap_admin(db=db)
+        user = db.query(User).filter(User.email == email_admin).first()
         assert user.role == RoleUser.ADMIN
         assert user.is_active is True
 
-    def test_creates_missing_user(self, db):
-        from app.database.migration import seed_bootstrap_admin
-
-        seed_bootstrap_admin(db=db)
-        user = db.query(User).filter(User.email == "haidarmgn@gmail.com").first()
+    def test_creates_missing_user(self, db, email_admin):
+        migration.seed_bootstrap_admin(db=db)
+        user = db.query(User).filter(User.email == email_admin).first()
         assert user is not None
         assert user.role == RoleUser.ADMIN
         assert user.email_verified is True
+
+    def test_email_kosong_tidak_membuat_admin(self, db, monkeypatch):
+        monkeypatch.setattr(migration.settings, "BOOTSTRAP_ADMIN_EMAIL", "")
+        migration.seed_bootstrap_admin(db=db)
+        assert db.query(User).count() == 0
+
+    def test_nilai_bawaan_kosong(self):
+        assert type(migration.settings).model_fields["BOOTSTRAP_ADMIN_EMAIL"].default == ""
