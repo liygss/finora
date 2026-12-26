@@ -31,6 +31,8 @@ class BarisLaporan:
 @dataclass
 class LaporanLabaRugi:
     tanggal_per: date | None
+    tanggal_mulai: date | None = None
+    tanggal_akhir: date | None = None
     pendapatan: list[BarisLaporan] = field(default_factory=list)
     hpp: list[BarisLaporan] = field(default_factory=list)
     beban_operasional: list[BarisLaporan] = field(default_factory=list)
@@ -69,7 +71,7 @@ def get_laporan_laba_rugi(
         tanggal_mulai=tanggal_mulai, tanggal_akhir=tanggal_akhir,
         upload_id=upload_id,
     )
-    laporan = LaporanLabaRugi(tanggal_per=tanggal_per)
+    laporan = LaporanLabaRugi(tanggal_per, tanggal_mulai, tanggal_akhir)
 
     for baris in neraca_saldo.baris:
         if baris.kategori == KategoriAkun.PENDAPATAN.value:

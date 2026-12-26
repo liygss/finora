@@ -24,7 +24,22 @@ from app.config.settings import settings
 from app.database.database import check_db_connection, check_qdrant_connection
 from app.middleware.auth import require_admin
 from app.middleware.cors import setup_cors
-from app.routers import accounting, admin, authentication, chatbot, dashboard, downloads, feedback, notifications, setup, spt, upload
+from app.routers import (
+    accounting,
+    admin,
+    authentication,
+    chatbot,
+    dashboard,
+    downloads,
+    feedback,
+    laporan,
+    notifications,
+    pajak,
+    setup,
+    spt,
+    tutup_buku,
+    upload,
+)
 
 setup_logging()
 logger = get_logger(__name__)
@@ -160,6 +175,9 @@ app.include_router(authentication.router)
 app.include_router(admin.router)
 app.include_router(setup.router)
 app.include_router(accounting.router)
+app.include_router(laporan.router)
+app.include_router(tutup_buku.router)
+app.include_router(pajak.router)
 app.include_router(spt.router)
 app.include_router(upload.router)
 app.include_router(dashboard.router)
