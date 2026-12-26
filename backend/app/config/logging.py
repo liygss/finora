@@ -4,7 +4,7 @@ Import `setup_logging()` sekali di main.py saat startup.
 
 Serverless/Vercel: filesystem read-only (kecuali /tmp) → handler file
 di-skip otomatis supaya aplikasi TIDAK PERNAH mati gara-gara logging.
-Di desktop/lokal (folder logs writable) perilaku tetap sama seperti dulu.
+Di komputer lokal log tetap ditulis ke folder `logs`.
 """
 
 import logging

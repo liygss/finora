@@ -274,11 +274,9 @@ class UploadedFile(Base):
     - csv/xlsx transaksi -> diproses jadi JurnalUmum (lihat services/ingestion)
     - pdf aturan/kebijakan -> diproses jadi DocumentChunk untuk RAG
 
-    Isi file asli disimpan di `file_bytes`, bukan cuma di `stored_path`. Di
-    serverless (Vercel) filesystem read-only DAN /tmp tidak bertahan antar
-    request, sehingga file yang ditulis di request upload sudah hilang saat
-    request commit arrives di instance berikutnya. `stored_path` tetap diisi
-    karena dipakai untuk aplikasi desktop/lokal (Electron) dan dump markdown.
+    Isi file disimpan di `file_bytes` sampai selesai diproses, karena disk di server
+    seperti Vercel tidak bertahan antar request. `stored_path` hanya terisi untuk
+    dokumen `knowledge/` dan file lama.
     """
 
     __tablename__ = "uploaded_files"

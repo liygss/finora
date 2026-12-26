@@ -3,7 +3,7 @@
 Dua jalur pemrosesan vektor didukung:
 
 - Vektor dihitung di backend (provider fastembed/openai/ollama) lalu dikirim
-  ke Qdrant. Dipakai untuk Qdrant embedded lokal & mode desktop.
+  ke Qdrant. Dipakai untuk Qdrant embedded lokal.
 - Teks mentah dikirim ke Qdrant Cloud Inference (provider 'qdrant'), yang
   membuat vektornya sendiri di sisi server. Tidak ada model yang perlu
   diunduh ke backend, jadi bebas cold start di serverless.

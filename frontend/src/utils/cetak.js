@@ -46,7 +46,7 @@ export function halamanCetak({ judul, keterangan, usaha, isi, kaki = '' }) {
   </section>`
 }
 
-// Iframe dipakai karena aplikasi desktop memblokir window.open.
+// Iframe dipakai supaya halaman cetak tidak ditahan pemblokir pop-up.
 export function cetak(judul, halaman) {
   const bingkai = document.createElement('iframe')
   bingkai.style.cssText = 'position:fixed;width:0;height:0;border:0'

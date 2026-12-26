@@ -1,6 +1,6 @@
 """
 Setup koneksi database:
-- SQLite via SQLAlchemy (default, untuk aplikasi desktop — tanpa server).
+- SQLite via SQLAlchemy (default, tanpa server).
   Masih bisa pakai database lain (mis. PostgreSQL di server) dengan
   meng-override env DATABASE_URL_OVERRIDE.
 - Qdrant client untuk vector store RAG:

@@ -31,7 +31,6 @@ from app.routers import (
     chatbot,
     chatbot_jurnal,
     dashboard,
-    downloads,
     feedback,
     laporan,
     notifications,
@@ -96,7 +95,7 @@ async def lifespan(app: FastAPI):
         logger.warning("Qdrant tidak terhubung saat startup — fitur RAG tidak akan berfungsi.")
 
     # Seed knowledge base di background (idempotent — hanya proses file baru).
-    # Hanya untuk aplikasi desktop/lokal: di serverless (Vercel) instance bisa
+    # Hanya di komputer lokal: di serverless (Vercel) instance bisa
     # dibekukan atau dimatikan kapan saja sehingga daemon thread tidak pernah
     # selesai, dan knowledge base lebih baik diisi dari mesin lain.
     if _is_serverless():
@@ -148,7 +147,7 @@ app = FastAPI(
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
-# Prefix yang sampai ke FastAPI. Di desktop/local path sudah tanpa prefix
+# Prefix yang sampai ke FastAPI. Di lokal path sudah tanpa prefix
 # (Vite proxy menghapusnya), sedangkan di Vercel path datang sebagai /api/...
 _API_PREFIX = "/api"
 
@@ -187,7 +186,6 @@ app.include_router(upload.router)
 app.include_router(dashboard.router)
 app.include_router(chatbot.router)
 app.include_router(chatbot_jurnal.router)
-app.include_router(downloads.router)
 app.include_router(notifications.router)
 app.include_router(feedback.router)
 

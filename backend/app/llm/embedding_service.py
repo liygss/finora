@@ -1,7 +1,7 @@
 """
 Layanan embedding untuk RAG, multi-provider (terpusat di satu tempat):
 
-- fastembed (DEFAULT) — lokal, gratis, tanpa API key. Cocok aplikasi desktop.
+- fastembed (DEFAULT) — lokal, gratis, tanpa API key.
   Model default: intfloat/multilingual-e5-small (384 dimensi). Model di-download
   sekali saat pertama dipakai, lalu di-cache di folder model.
 - openai — OpenAI-compatible endpoint /v1/embeddings (butuh EMBEDDING_API_KEY).

@@ -1,8 +1,4 @@
-# Docker Compose hanya untuk backend (opsional — untuk dev/web deployment).
-# Aplikasi desktop tidak butuh Docker sama sekali:
-#   - Database: SQLite (built-in)
-#   - Vector store: Qdrant embedded lokal / Qdrant Cloud (lihat backend/.env)
-#   - LLM: Ollama Cloud (ollama.com) / lokal
+# Opsional, hanya untuk backend. Cara menjalankan tanpa Docker ada di README.
 #
 # Menjalankan backend lewat Docker:
 #   docker compose up --build

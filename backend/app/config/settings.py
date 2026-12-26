@@ -24,12 +24,11 @@ class Settings(BaseSettings):
     # pakai PostgreSQL di server) set DATABASE_URL_OVERRIDE, contoh:
     #   postgresql+psycopg2://user:pass@host:5432/db
     DATABASE_URL_OVERRIDE: str | None = None
-    # Path SQLite relatif terhadap folder kerja (di aplikasi desktop diarahkan
-    # ke folder data milik Electron lewat env DATA_DIR).
+    # Relatif terhadap folder tempat backend dijalankan.
     SQLITE_PATH: str = "data/finora.db"
 
     # Folder basis untuk semua penyimpanan file aplikasi (database, qdrant,
-    # upload, log, dll). Di desktop di-set ke userData/.. oleh Electron.
+    # log, dll).
     DATA_DIR: str = "data"
 
     @property
@@ -76,7 +75,7 @@ class Settings(BaseSettings):
         return not bool(self.QDRANT_API_KEY)
 
     # ---------- LLM (Ollama — lokal ATAU Ollama Cloud ollama.com) ----------
-    # Cloud: set OLLAMA_API_KEY (key milik kalian, di-bundle ke desktop app).
+    # Cloud: set OLLAMA_API_KEY.
     # Lokal: biarkan OLLAMA_API_KEY kosong dan arahkan OLLAMA_BASE_URL ke
     # http://localhost:11434.
     OLLAMA_BASE_URL: AnyHttpUrl = "https://ollama.com"
@@ -86,7 +85,7 @@ class Settings(BaseSettings):
     OLLAMA_TIMEOUT: int = 300
 
     # Fallback lokal: dipakai otomatis kalau provider utama gagal (mis. kuota
-    # Ollama Cloud habis). Default aman untuk desktop karena model lokal tidak
+    # Ollama Cloud habis). Model lokal tidak
     # butuh kredit/API key. Set OLLAMA_FALLBACK_ENABLED=false untuk mematikan.
     OLLAMA_FALLBACK_ENABLED: bool = True
     OLLAMA_FALLBACK_BASE_URL: AnyHttpUrl = "http://localhost:11434"
@@ -106,7 +105,7 @@ class Settings(BaseSettings):
         return primary != fallback
 
     # ---------- Embedding (RAG) ----------
-    # fastembed (default): lokal, gratis, tanpa API key — cocok desktop app.
+    # fastembed (default): lokal, gratis, tanpa API key.
     # openai: OpenAI-compatible endpoint /v1/embeddings (butuh EMBEDDING_API_KEY).
     # ollama: pakai Ollama lokal (butuh Ollama terpasang).
     EMBEDDING_PROVIDER: str = "fastembed"  # fastembed | qdrant | openai | ollama
@@ -157,20 +156,10 @@ class Settings(BaseSettings):
 
     # ---------- File storage ----------
     LOG_DIR: str = "logs"
-    UPLOAD_DIR: str = "data/uploads"
-    MARKDOWN_DIR: str = "data/markdown"
-    CHUNKS_DIR: str = "data/chunks"
     EMBEDDINGS_DIR: str = "data/embeddings"
     KNOWLEDGE_DIR: str = "../knowledge"  # folder pengetahuan statis (lihat struktur proyek)
-    # Folder installer aplikasi desktop (DMG/EXE/AppImage) yang disajikan
-    # langsung dari backend lewat GET /downloads/<file> (untuk halaman landing).
-    DOWNLOADS_DIR: str = "../downloads"
-    # Batas Vercel untuk request body serverless function adalah 4.5MB. Menyetel
-    # nilai lebih besar hanya menghasilkan HTTP 413 "Request Entity Too Large"
-    # dari platform (tanpa pesan dari aplikasi), jadi batasnya diturunkan ke
-    # bawah plafon itu supaya penolakan terjadi di level aplikasi dengan pesan
-    # yang jelas. Batas ini hanya berlaku di serverless; desktop tidak punya
-    # plafon tersebut.
+    # Vercel menolak request di atas 4,5 MB sebelum sampai ke aplikasi. Turunkan nilai ini kalau
+    # aplikasi dipasang di sana, supaya pengguna mendapat pesan yang jelas.
     MAX_UPLOAD_SIZE_MB: int = 25
 
     # Ambang peringatan ukuran database (MB) untuk /api/chatbot/health. Plan
@@ -217,7 +206,7 @@ settings = get_settings()
 def resolve_writable_dir(preferred: str, name: str) -> str:
     """Kembalikan `preferred` kalau bisa ditulis, kalau tidak pakai /tmp/<name>.
 
-    Dipakai untuk folder yang perlu ditulis: upload, dump chunk, cache model.
+    Dipakai untuk folder yang perlu ditulis, misalnya cache embedding.
     Di serverless (Vercel) filesystem proyek read-only, jadi kita perlu
     fallback ke /tmp yang selalu writable. Isi /tmp TIDAK persisten
     antar instance — cukup untuk memproses satu request.

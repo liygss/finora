@@ -1,34 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Download, LogOut, MessageSquareText, PlayCircle, Route } from 'lucide-react'
-import client from '../api/client'
+import { LogOut, MessageSquareText, PlayCircle, Route } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import useTutupLuar from '../hooks/useTutupLuar'
 import LogoutFeedbackModal from './LogoutFeedbackModal'
-
-const PEMASANG = [
-  { cocok: 'mac', akhiran: '.dmg' },
-  { cocok: 'win', akhiran: '.exe' },
-  { cocok: '', akhiran: '.AppImage' },
-]
 
 export default function MenuAkun({ onKeliling }) {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [terbuka, setTerbuka] = useState(false)
   const [keluar, setKeluar] = useState(false)
-  const [pemasang, setPemasang] = useState(null)
   const akar = useRef(null)
   const tutup = useCallback(() => setTerbuka(false), [])
   useTutupLuar(akar, terbuka, tutup)
-
-  useEffect(() => {
-    const platform = navigator.platform.toLowerCase()
-    const { akhiran } = PEMASANG.find((p) => platform.includes(p.cocok))
-    client.get('/downloads')
-      .then(({ data }) => setPemasang((Array.isArray(data) ? data : []).find((f) => f.endsWith(akhiran)) ?? null))
-      .catch(() => setPemasang(null))
-  }, [])
 
   const pilih = (aksi) => () => { tutup(); aksi() }
   const kelasBaris = 'flex min-h-10 w-full items-center gap-3 px-4 text-left text-[15px] hover:bg-cekung'
@@ -53,9 +37,6 @@ export default function MenuAkun({ onKeliling }) {
           <button type="button" className={`${kelasBaris} mt-1.5`} onClick={pilih(() => navigate('/feedback'))}><MessageSquareText size={18} /> Bantuan & masukan</button>
           <button type="button" className={kelasBaris} onClick={pilih(onKeliling)}><Route size={18} /> Keliling aplikasi</button>
           <button type="button" className={kelasBaris} onClick={pilih(() => navigate('/demo'))}><PlayCircle size={18} /> Lihat contoh</button>
-          {pemasang && (
-            <a className={kelasBaris} href={`/api/downloads/${encodeURIComponent(pemasang)}`} download={pemasang}><Download size={18} /> Unduh aplikasi desktop</a>
-          )}
           <button type="button" className={`${kelasBaris} border-t border-garis text-bahaya`} onClick={pilih(() => setKeluar(true))}><LogOut size={18} /> Keluar</button>
         </div>
       )}

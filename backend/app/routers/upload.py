@@ -80,7 +80,7 @@ async def upload_file(
     konteks = (context or request.query_params.get("context") or "chat").lower()
     berkas = UploadedFile(
         original_filename=file.filename,
-        stored_path=unggahan.simpan_ke_disk(isi, file.filename),
+        stored_path="",
         file_bytes=isi,
         file_type=validasi.file_type,
         file_size_bytes=len(isi),

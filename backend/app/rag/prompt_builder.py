@@ -58,7 +58,7 @@ APP_KEYWORDS = [
     "finora", "aplikasi", "fitur", "cara pakai", "cara gunakan",
     "cara menggunakan", "cara pakai", "fungsi", "halaman", "menu",
     "navigasi", "sidebar", "registrasi", "login", "daftar akun",
-    "profil", "electron", "unduh", "download", "install", "versi",
+    "profil", "unduh", "download", "install", "versi",
     "dashboard", "upload", "jurnal umum", "laporan", "pajak",
     "spt", "chatbot", "asisten", "knowledge", "feedback",
     "kalkulator", "kalkulasi", "formulir", "export", "eksport",

@@ -1,32 +1,17 @@
-"""Simpan, tinjau, dan hapus file unggahan beserta jurnal yang terbentuk darinya."""
+"""Tinjau dan hapus file unggahan beserta jurnal yang terbentuk darinya."""
 
-import uuid
 from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config.logging import get_logger
-from app.config.settings import resolve_writable_dir, settings
 from app.database.models import Akun, DocumentChunk, JurnalDetail, JurnalUmum, TutupBuku, UploadedFile
 from app.schemas.upload_schema import JurnalTinjauan, TinjauanUploadResponse
 from app.services.ingestion.ingestion_pipeline import tinjau_uploaded_file
 from app.services.ingestion.qdrant_service import delete_by_source_file
 
 logger = get_logger(__name__)
-
-
-def simpan_ke_disk(isi: bytes, nama: str) -> str:
-    """Salinan untuk aplikasi desktop. Di server read-only hasilnya "" dan file dibaca dari database."""
-    try:
-        folder = Path(resolve_writable_dir(settings.UPLOAD_DIR, "uploads"))
-        folder.mkdir(parents=True, exist_ok=True)
-        tujuan = folder / f"{uuid.uuid4()}_{Path(nama).name}"
-        tujuan.write_bytes(isi)
-    except OSError as exc:
-        logger.warning("File tidak bisa disalin ke disk, isinya tetap ada di database: %s", exc)
-        return ""
-    return str(tujuan)
 
 
 def lepas_isi(db: Session, berkas: UploadedFile) -> None:
