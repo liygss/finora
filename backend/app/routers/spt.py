@@ -185,6 +185,8 @@ def hitung_spt(
         pph_lebih_dipotong=result.pph_lebih_dipotong,
         stp_pph_25=result.stp_pph_25,
         jumlah_kredit_pph_25=result.jumlah_kredit_pph_25,
+        penghasilan_neto_pasangan=result.penghasilan_neto_pasangan,
+        pph_gabungan=result.pph_gabungan,
         ptkp_detail=result.ptkp_detail.__dict__,
         pph_pasal_17_detail=result.pph_pasal_17_detail.__dict__,
         catatan=result.catatan,

@@ -1,6 +1,6 @@
 import { barisHasil } from '../../data/spt'
 import { formatNumber } from '../../utils/formatters'
-import { Field, Uang } from '../ui'
+import { Catatan, Field, Uang } from '../ui'
 
 const RESTITUSI = [
   ['', 'Tidak ada'],
@@ -11,7 +11,7 @@ const RESTITUSI = [
 
 export default function HasilSpt({ spt, hasil, ubah }) {
   const lebih = hasil.angka_19b > 0
-  const ptkp = hasil.ptkp_detail
+  const pasanganKosong = ['PH', 'MT'].includes(hasil.ptkp_detail.status) && !hasil.penghasilan_neto_pasangan
   let batasBawah = 0
   const lapisan = hasil.pph_pasal_17_detail.rincian.map((r) => {
     const awal = batasBawah
@@ -24,9 +24,10 @@ export default function HasilSpt({ spt, hasil, ubah }) {
         <p>{lebih ? 'Lebih bayar' : hasil.angka_19a > 0 ? 'Kurang bayar' : 'Tidak ada yang perlu dibayar'}</p>
         <p className="mt-1 font-mono text-[clamp(26px,5vw,42px)] leading-tight whitespace-nowrap"><span className="mr-2 text-[.5em]">Rp</span>{formatNumber(lebih ? hasil.angka_19b : hasil.angka_19a)}</p>
       </div>
+      {hasil.catatan.length > 0 && <Catatan jenis={hasil.angka_19a > 0 || pasanganKosong ? 'perhatian' : 'netral'}>{hasil.catatan.map((c) => <p key={c}>{c}</p>)}</Catatan>}
       <table className="tabel -mx-2">
         <tbody>
-          {barisHasil(spt.identitas.jenis_form).map(([label, kunci, jumlah]) => (
+          {barisHasil(spt.identitas.jenis_form, hasil).map(([label, kunci, jumlah]) => (
             <tr key={kunci} className={jumlah ? 'bg-cekung font-semibold' : ''}><td>{label}</td><td className="angka"><Uang nilai={hasil[kunci]} kosong={!jumlah} /></td></tr>
           ))}
         </tbody>
@@ -34,11 +35,12 @@ export default function HasilSpt({ spt, hasil, ubah }) {
       <div className="grid gap-8 border-t border-garis pt-6 md:grid-cols-2">
         <section>
           <h3 className="font-semibold">Cara PTKP dihitung</h3>
-          <p className="mt-1 text-redup">{ptkp.status === 'KK' ? 'Kawin' : 'Diri sendiri'}, {ptkp.jumlah_tanggungan} tanggungan: <Uang nilai={ptkp.nilai_ptkp} className="text-teks" /></p>
+          <p className="mt-1 text-redup">{hasil.ptkp_detail.uraian}.</p>
         </section>
         <section>
           <h3 className="font-semibold">Cara PPh dihitung</h3>
-          {lapisan.length === 0 && <p className="mt-1 text-redup">Penghasilan tidak melebihi PTKP, jadi tidak ada PPh.</p>}
+          {hasil.pph_gabungan > 0 && <p className="mt-1 text-redup">Dari penghasilan suami dan istri, lalu dibagi menurut penghasilan bersih masing-masing.</p>}
+          {lapisan.length === 0 && <p className="mt-1 text-redup">Tidak ada penghasilan kena pajak.</p>}
           <dl className="mt-1 space-y-1">
             {lapisan.map((r) => <div key={r.lapisan} className="flex justify-between gap-4"><dt className="text-redup">{Math.round(r.tarif * 100)}% dari {r.rentang}</dt><dd className="shrink-0"><Uang nilai={r.pph} /></dd></div>)}
           </dl>

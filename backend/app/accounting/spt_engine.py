@@ -7,21 +7,22 @@ lewat PMK/Peraturan Dirjen baru. Selalu validasi ke konsultan pajak atau situs
 resmi DJP (pajak.go.id) sebelum dipakai untuk pelaporan resmi.
 
 Referensi utama:
-- UU No. 7/2021 (UU HPP)
-- PMK No. 101/2024 tentang penyesuaian besaran PTKP
-- PP No. 55/2022 tentang PPh atas penghasilan usaha WP dengan peredaran bruto
-  tertentu (PPh Final UMKM)
+- UU No. 7/2021 (UU HPP): PTKP Pasal 7 ayat (1), tarif dan pembulatan Pasal 17
+- PMK No. 101/PMK.010/2016 tentang besaran PTKP
+- UU PPh Pasal 8 tentang penghasilan suami istri
 """
 
 from dataclasses import dataclass, field
 
+from app.accounting.format import format_rupiah
+
 # ---------------------------------------------------------------------------
 # Konstanta
 # ---------------------------------------------------------------------------
-# PTKP (per PMK No. 101/2024, berlaku sejak tahun pajak 2024)
 PTKP_WAJIB_PAJAK_LAJANG = 54_000_000  # Rp54 juta / tahun
 PTKP_TAMBAHAN_TANGGUNGAN = 4_500_000  # Rp4,5 juta per tanggungan (maks 3)
 PTKP_TAMBAHAN_STATUS_KAWIN = 4_500_000  # Rp4,5 juta untuk status kawin (K)
+PTKP_TAMBAHAN_ISTRI_DIGABUNG = 54_000_000  # Rp54 juta kalau penghasilan istri digabung (K/I)
 
 # Tarif PPh Pasal 17 (UU HPP): lapisan, tarif
 TARIF_PASAL_17 = [
@@ -34,7 +35,7 @@ TARIF_PASAL_17 = [
 
 # Status perkawinan
 STATUS_KK = "KK"  # Kawin, kewajiban digabung (kepala keluarga)
-STATUS_HB = "HB"  # Kawin, hidup berpisah (berdasarkan putusan pengadilan)
+STATUS_HB = "HB"  # Hidup berpisah berdasarkan putusan hakim
 STATUS_PH = "PH"  # Kawin, pisah harta dan penghasilan
 STATUS_MT = "MT"  # Kawin, istri memilih kewajiban terpisah
 
@@ -89,41 +90,36 @@ class HasilSPT:
     stp_pph_25: float  # 1770 angka 17b / 1770S angka 14b
     jumlah_kredit_pph_25: float  # 1770 angka 18 / 1770S angka 15 (17a + 17b)
 
+    # Terisi untuk PH dan MT: PTKP, PKP, dan PPh di atas dihitung dari penghasilan suami dan istri.
+    penghasilan_neto_pasangan: float
+    pph_gabungan: float
+
     ptkp_detail: HasilPTKP
     pph_pasal_17_detail: HasilPPhPasal17
     catatan: list[str] = field(default_factory=list)
 
 
-def hitung_ptkp(status: str, jumlah_tanggungan: int) -> HasilPTKP:
-    """
-    Menghitung Penghasilan Tidak Kena Pajak (PTKP).
-
-    - TK (Tidak Kawin) / PH / MT: Rp54 jt + Rp4,5 jt per tanggungan (maks 3)
-    - K (Kawin) / KK / HB: Rp54 jt + Rp4,5 jt (tambahan kawin) + Rp4,5 jt
-      per tanggungan (maks 3)
-    """
+def hitung_ptkp(status: str, jumlah_tanggungan: int, istri_digabung: bool = False) -> HasilPTKP:
     tanggungan = max(0, min(jumlah_tanggungan or 0, 3))
-
-    if status in (STATUS_KK, STATUS_HB, "K"):
-        nilai = (
-            PTKP_WAJIB_PAJAK_LAJANG
-            + PTKP_TAMBAHAN_STATUS_KAWIN
-            + PTKP_TAMBAHAN_TANGGUNGAN * tanggungan
-        )
-        label = "Kawin"
-    else:
-        nilai = PTKP_WAJIB_PAJAK_LAJANG + PTKP_TAMBAHAN_TANGGUNGAN * tanggungan
-        label = "Tidak Kawin"
-
-    uraian = (
-        f"PTKP {label} ({status}) + {tanggungan} tanggungan: "
-        f"Rp{nilai:,.0f}"
+    bagian = {"Diri sendiri": PTKP_WAJIB_PAJAK_LAJANG}
+    # Hidup berpisah karena putusan hakim (HB) diperlakukan seperti tidak kawin.
+    if status in (STATUS_KK, STATUS_PH, STATUS_MT, "K"):
+        bagian["kawin"] = PTKP_TAMBAHAN_STATUS_KAWIN
+        if istri_digabung:
+            bagian["penghasilan istri digabung"] = PTKP_TAMBAHAN_ISTRI_DIGABUNG
+    if tanggungan:
+        bagian[f"{tanggungan} tanggungan"] = PTKP_TAMBAHAN_TANGGUNGAN * tanggungan
+    return HasilPTKP(
+        status=status,
+        jumlah_tanggungan=tanggungan,
+        nilai_ptkp=sum(bagian.values()),
+        uraian=", ".join(f"{nama} {format_rupiah(nilai)}" for nama, nilai in bagian.items()),
     )
-    return HasilPTKP(status=status, jumlah_tanggungan=tanggungan, nilai_ptkp=nilai, uraian=uraian)
 
 
 def hitung_pph_pasal_17(pkp: float) -> HasilPPhPasal17:
-    """Menghitung PPh terutang dengan tarif progresif Pasal 17 (UU HPP)."""
+    """Tarif progresif Pasal 17, dari PKP yang dibulatkan ke bawah ke ribuan penuh (ayat 4)."""
+    pkp = pkp // 1000 * 1000
     if pkp <= 0:
         return HasilPPhPasal17(pkp=0, pph_terutang=0, rincian=[])
 
@@ -139,7 +135,10 @@ def hitung_pph_pasal_17(pkp: float) -> HasilPPhPasal17:
         pph_bagian = bagian * tarif
         rincian.append(
             {
-                "lapisan": f"{batas_atas_sebelumnya:,.0f} - {batas_atas if batas_atas != float('inf') else '>5.000.000.000':,.0f}",
+                "lapisan": (
+                    f"{batas_atas_sebelumnya:,.0f} - {batas_atas:,.0f}"
+                    if batas_atas != float("inf") else f"di atas {batas_atas_sebelumnya:,.0f}"
+                ),
                 "dasar": bagian,
                 "tarif": tarif,
                 "pph": round(pph_bagian, 2),
@@ -267,12 +266,20 @@ def hitung_spt(data: dict, form_type: str = "1770") -> HasilSPT:
         angka_8 = kompensasi
         angka_9 = round(angka_7 - kompensasi, 2)
 
-    ptkp = hitung_ptkp(status, len(tanggungan))
-    angka_10 = ptkp.nilai_ptkp
-    angka_11 = max(0.0, round(angka_9 - angka_10, 2))
+    # UU PPh Pasal 8 ayat (3): pisah harta dan istri lapor sendiri dihitung dari neto gabungan, lalu dibagi sebanding.
+    neto_pasangan = 0.0
+    if status in (STATUS_PH, STATUS_MT):
+        neto_pasangan = max(0.0, round(float(identitas.get("neto_pasangan") or 0), 2))
+    istri_digabung = neto_pasangan > 0 or (status == STATUS_KK and bool(identitas.get("istri_digabung")))
+    neto_dihitung = max(0.0, angka_9) + neto_pasangan
 
-    pph_pasal_17 = hitung_pph_pasal_17(angka_11)
+    ptkp = hitung_ptkp(status, len(tanggungan), istri_digabung)
+    angka_10 = ptkp.nilai_ptkp
+    pph_pasal_17 = hitung_pph_pasal_17(neto_dihitung - angka_10)
+    angka_11 = pph_pasal_17.pkp
     angka_12 = pph_pasal_17.pph_terutang
+    if neto_pasangan:
+        angka_12 = float(round(angka_12 * max(0.0, angka_9) / neto_dihitung))
 
     kredit_dalam_negeri, kredit_pemotongan, jumlah_kredit = _total_kredit_pajak(kredit)
     angka_13 = kredit_dalam_negeri
@@ -314,15 +321,14 @@ def hitung_spt(data: dict, form_type: str = "1770") -> HasilSPT:
     angka_21 = round(angka_16 / 12, 2)
 
     catatan = []
-    if angka_9 <= angka_10:
-        catatan.append("Penghasilan neto tidak melebihi PTKP — tidak ada PPh terutang.")
+    if angka_11 == 0:
+        catatan.append("Penghasilan neto tidak melebihi PTKP, jadi tidak ada PPh terutang.")
+    if status in (STATUS_PH, STATUS_MT) and not neto_pasangan:
+        catatan.append("Penghasilan bersih pasangan belum diisi, jadi PPh dihitung dari penghasilan Anda saja.")
     if angka_19b > 0:
-        catatan.append("Terjadi lebih bayar — dapat mengajukan restitusi (angka 20).")
+        catatan.append("Ada lebih bayar. Kelebihannya bisa diminta kembali atau dipakai untuk utang pajak lain.")
     if angka_19a > 0:
-        catatan.append(
-            "Terjadi kurang bayar — wajib membayar PPh Pasal 29 sebelum batas "
-            "pelaporan SPT (31 Maret)."
-        )
+        catatan.append("Ada kurang bayar. Lunasi PPh Pasal 29 sebelum SPT dilaporkan, paling lambat 31 Maret.")
 
     return HasilSPT(
         form_type=form_type,
@@ -353,6 +359,8 @@ def hitung_spt(data: dict, form_type: str = "1770") -> HasilSPT:
         pph_lebih_dipotong=pph_lebih_dipotong,
         stp_pph_25=stp_pph_25,
         jumlah_kredit_pph_25=jumlah_kredit_pph_25,
+        penghasilan_neto_pasangan=neto_pasangan,
+        pph_gabungan=pph_pasal_17.pph_terutang if neto_pasangan else 0.0,
         ptkp_detail=ptkp,
         pph_pasal_17_detail=pph_pasal_17,
         catatan=catatan,

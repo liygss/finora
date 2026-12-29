@@ -39,8 +39,10 @@ class IdentitasForm(_NumCoerceModel):
     klu: str = ""
     no_telepon: str = ""
     no_faks: str = ""
-    status_kawin: str = "KK"  # KK / HB / PH / MT
+    status_kawin: str = "KK"  # TK / KK / HB / PH / MT
     npwp_pasangan: str = ""
+    istri_digabung: bool = False  # KK: penghasilan istri ikut dihitung di SPT ini
+    neto_pasangan: float = 0  # PH / MT: penghasilan neto pasangan setahun
     alamat: str = ""
     kelurahan_kecamatan: str = ""
     pembetulan_ke: int = 0
@@ -237,6 +239,8 @@ class SptHitungResponse(BaseModel):
     pph_lebih_dipotong: float
     stp_pph_25: float
     jumlah_kredit_pph_25: float
+    penghasilan_neto_pasangan: float
+    pph_gabungan: float
     ptkp_detail: PtkpDetailResponse
     pph_pasal_17_detail: PphPasal17DetailResponse
     catatan: list[str] = []
