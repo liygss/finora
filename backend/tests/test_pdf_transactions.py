@@ -14,7 +14,6 @@ import pytest
 
 from app.database.models import (
     Akun,
-    JurnalDetail,
     JurnalUmum,
     KategoriAkun,
     RoleUser,

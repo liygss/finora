@@ -1,7 +1,5 @@
 """Tests untuk jurnal umum: input validation, cookie auth."""
 
-import pytest
-
 
 class TestJurnalAuth:
     def test_list_jurnal_requires_auth(self, client):

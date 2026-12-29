@@ -118,5 +118,5 @@ export const TINJAUAN_CONTOH = {
     { no_bukti: '2', tanggal: '2026-12-25', deskripsi: 'Bayar listrik Desember', akun_debit: '5-2200 Beban Listrik, Air, dan Telepon', akun_kredit: '1-1000 Kas', jumlah: 640_000 },
     { no_bukti: '3', tanggal: '2026-12-25', deskripsi: 'Bayar gaji Yanti', akun_debit: '5-2000 Beban Gaji', akun_kredit: '1-1000 Kas', jumlah: 1_200_000 },
   ],
-  baris_dilewati: ['Baris 5: Gagal parse tanggal: 31/12'],
+  baris_dilewati: ["Baris 5: Tanggal '31/12' tidak terbaca, dilewati"],
 }

@@ -1,7 +1,5 @@
 """Tests untuk autentikasi: register, login, cookie-based auth, email verification."""
 
-import pytest
-
 
 class TestRegister:
     def test_register_success(self, client):

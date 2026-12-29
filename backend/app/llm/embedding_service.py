@@ -75,7 +75,7 @@ def _load_fastembed_model():
     global _fastembed_model, _load_error
     try:
         from fastembed import TextEmbedding
-    except ImportError as exc:  # pragma: no cover
+    except ImportError:  # pragma: no cover
         _load_error = EmbeddingError(
             "Package 'fastembed' belum terpasang. Jalankan: pip install fastembed"
         )

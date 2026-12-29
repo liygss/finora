@@ -556,7 +556,6 @@ class TestProduk:
         assert nilai == sorted(nilai, reverse=True)
 
     def test_produk_isolated_per_user(self, auth_client, db):
-        from datetime import timedelta
         from app.database.models import RoleUser, User
 
         _seed_produk(db, _get_user_id(db))

@@ -104,7 +104,7 @@ def penyesuaian_penyusutan_aset(
         db,
         no_bukti,
         tanggal,
-        f"Penyesuaian: penyusutan aset ({bulan_penyusutan} bulan, garis lurus)",
+        f"Penyesuaian: penyusutan aset ({bulan_penyusutan:g} bulan, garis lurus)",
         detail,
         created_by_id,
     )

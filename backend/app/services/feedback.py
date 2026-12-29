@@ -18,8 +18,6 @@ from app.database.models import (
     Feedback,
     FeedbackCategory,
     FeedbackStatus,
-    Notification,
-    NotificationType,
     User,
 )
 

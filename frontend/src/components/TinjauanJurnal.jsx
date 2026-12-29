@@ -4,19 +4,6 @@ import { Halaman, Uang } from './ui'
 
 const PER_HALAMAN = 25
 
-const PENJELASAN = [
-  [/^Gagal parse tanggal: (?:nan|nat|none|)$/i, () => 'Tanggal kosong'],
-  [/^Gagal parse tanggal: (.*)$/i, (isi) => `Tanggal "${isi}" tidak terbaca`],
-  [/^Gagal parse angka: (?:nan|none|)$/i, () => 'Jumlah kosong'],
-  [/^Gagal parse angka: (.*)$/i, (isi) => `Jumlah "${isi}" bukan angka`],
-  [/^Kode akun (\w+) '(.*)' tidak ada di DB$/, (sisi, kode) => `Akun ${sisi} ${kode} belum ada`],
-  [/^Akun (\w+) '(.*)' tidak ditemukan di chart of accounts$/, (sisi, nama) => `Akun ${sisi} "${nama}" belum ada`],
-]
-const jelaskan = (masalah) => {
-  const [pola, tulis] = PENJELASAN.find(([p]) => p.test(masalah)) ?? []
-  return pola ? tulis(...masalah.match(pola).slice(1)) : masalah
-}
-
 const SARAN = [
   [/no\. bukti/i, 'Nomor ini sudah ada di jurnal. Kalau transaksinya memang baru, ganti nomornya.'],
   [/^tanggal|kolom tanggal|tahun/i, 'Tulis tanggal lengkap, misalnya 2026-12-31.'],
@@ -26,7 +13,7 @@ const SARAN = [
 
 function BarisBermasalah({ teks }) {
   const [, nomor, asli] = teks.match(/^Baris (\d+): (.*)$/) ?? [null, null, teks]
-  const masalah = jelaskan(asli)
+  const masalah = asli.replace(/, dilewati$/, '')
   const saran = SARAN.find(([pola]) => pola.test(masalah))?.[1]
   return (
     <li className="grid gap-x-4 border-b border-kuning/50 px-5 py-3 last:border-0 sm:grid-cols-[5.5rem_1fr]">

@@ -1,7 +1,5 @@
 """Tests untuk upload: validasi ukuran, ekstensi, role admin."""
 
-import pytest
-
 
 class TestUploadValidation:
     def test_upload_requires_auth(self, client):
