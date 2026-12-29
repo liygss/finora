@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { MessageCircle } from 'lucide-react'
 import client from '../api/client'
 import { extractError } from '../api/extractError'
@@ -8,7 +8,22 @@ import { Catatan, Field, FieldNominal, JudulHalaman, Segmen } from '../component
 import { openTaxConsultation } from '../utils/chatbotEvents'
 import { localDateStr, namaBulan } from '../utils/formatters'
 
-const BATAS_SKEMA_FINAL = 4_800_000_000
+const WAJIB_PAJAK = [
+  { nilai: 'orang_pribadi', label: 'Orang pribadi' },
+  { nilai: 'pt_perorangan', label: 'PT perorangan' },
+  { nilai: 'koperasi', label: 'Koperasi' },
+  { nilai: 'cv', label: 'CV' },
+  { nilai: 'firma', label: 'Firma' },
+  { nilai: 'pt', label: 'PT' },
+  { nilai: 'bumdes', label: 'BUMDes' },
+]
+const PENGHASILAN = [
+  { nilai: 'usaha', label: 'Usaha', isi: 'Dagang, produksi, atau jasa umum seperti laundry dan bengkel.' },
+  { nilai: 'jasa_keahlian', label: 'Jasa keahlian', isi: 'Pekerjaan bebas seperti dokter, konsultan, agen asuransi, dan kreator konten.' },
+  { nilai: 'final_lain', label: 'Sewa bangunan atau konstruksi', isi: 'Penghasilan yang punya tarif PPh final sendiri.' },
+]
+const PERLU_TANGGAL_TERDAFTAR = ['koperasi', 'cv', 'firma', 'pt', 'bumdes']
+const OMZET_DIGABUNG = ['orang_pribadi', 'pt_perorangan', 'koperasi']
 
 const hariTerakhir = (tahun, bulan) => localDateStr(new Date(tahun, bulan, 0))
 const totalPendapatan = async (mulai, akhir) => {
@@ -18,11 +33,13 @@ const totalPendapatan = async (mulai, akhir) => {
 
 function Hitungan({ judulKosong, formulir, hasil, galat }) {
   return (
-    <div className="grid items-start gap-8 lg:grid-cols-[1fr_minmax(0,26rem)]">
-      <div className="panel p-5 sm:p-7">{formulir}</div>
-      <div aria-live="polite">
-        {galat && <Catatan jenis="bahaya" judul="Belum bisa dihitung">{galat}</Catatan>}
-        {!galat && (hasil || <p className="rounded-lg border border-dashed border-garis-kuat px-6 py-14 text-center text-redup">{judulKosong}</p>)}
+    <div className="@container">
+      <div className="grid items-start gap-8 @4xl:grid-cols-[1fr_minmax(0,26rem)]">
+        <div className="panel p-5 sm:p-7">{formulir}</div>
+        <div aria-live="polite">
+          {galat && <Catatan jenis="bahaya" judul="Belum bisa dihitung">{galat}</Catatan>}
+          {!galat && (hasil || <p className="rounded-lg border border-dashed border-garis-kuat px-6 py-14 text-center text-redup">{judulKosong}</p>)}
+        </div>
       </div>
     </div>
   )
@@ -46,16 +63,24 @@ function useHitungan(url) {
   return { hasil, galat, setGalat, sibuk, hitung, kosongkan }
 }
 
-function HasilPph({ hasil, bulan, orangPribadi }) {
-  if (hasil.omzet_kumulatif_tahun_berjalan > BATAS_SKEMA_FINAL) {
-    return <Catatan jenis="perhatian" judul="Tidak bisa dihitung dengan tarif 0,5%">{hasil.catatan}</Catatan>
+function HasilPph({ hasil, data }) {
+  if (hasil.kelayakan !== 'bisa') {
+    return (
+      <Catatan jenis="perhatian" judul={hasil.kelayakan === 'tidak_bisa' ? 'Tarif 0,5% tidak bisa dipakai' : 'Belum bisa dipastikan'}>
+        <p>{hasil.catatan}</p>
+        {hasil.dasar_hukum && <p className="mt-2 text-sm">Dasar: {hasil.dasar_hukum}.</p>}
+        {hasil.kelayakan === 'tidak_bisa' && data.jenis === 'orang_pribadi' && data.penghasilan !== 'final_lain' && (
+          <p className="mt-2"><Link to="/spt" className="tautan">Hitung dengan tarif umum di SPT Tahunan</Link></p>
+        )}
+      </Catatan>
+    )
   }
   return (
     <>
       <Struk
         key={JSON.stringify(hasil)}
         judul="PPh Final UMKM"
-        nomor={namaBulan(bulan)}
+        nomor={namaBulan(data.bulan)}
         baris={[
           { label: 'Omzet bulan ini', nilai: hasil.omzet_bulan_ini },
           { label: 'Omzet sejak Januari', nilai: hasil.omzet_kumulatif_tahun_berjalan },
@@ -65,30 +90,40 @@ function HasilPph({ hasil, bulan, orangPribadi }) {
         total={{ label: 'PPh terutang', nilai: hasil.pph_final_terutang }}
         catatan={hasil.catatan}
       />
-      {!orangPribadi && (
-        <Catatan jenis="perhatian" judul="Pastikan usahanya masih boleh memakai tarif ini" className="mt-4">
-          Aturan untuk CV, firma, dan PT berubah lewat PP 20/2026 dan bergantung pada tahun terdaftarnya. Kalkulator ini belum memeriksa syarat itu.
-        </Catatan>
-      )}
+      <p className="mt-4 text-sm text-redup">Dasar: {hasil.dasar_hukum}.</p>
     </>
   )
 }
 
+function Pilihan({ label, nilai, onPilih, pilihan, keterangan }) {
+  return (
+    <Field label={label} keterangan={keterangan}>
+      {(a) => <select {...a} value={nilai} onChange={(e) => onPilih(e.target.value)} className="isian">{pilihan.map((p) => <option key={p.nilai} value={p.nilai}>{p.label}</option>)}</select>}
+    </Field>
+  )
+}
+
 function PphFinal() {
-  const [data, setData] = useState({ bulan: localDateStr(new Date()).slice(0, 7), orangPribadi: true, omzet: '', sebelumnya: '' })
+  const [data, setData] = useState({
+    bulan: localDateStr(new Date()).slice(0, 7), jenis: 'orang_pribadi', penghasilan: 'usaha', terdaftar: '',
+    tahunLalu: '', lainTahunLalu: '', pernahKeluar: false, omzet: '', sebelumnya: '',
+  })
   const [mengambil, setMengambil] = useState(false)
   const { hasil, galat, setGalat, sibuk, hitung, kosongkan } = useHitungan('/accounting/pajak/pph-final-umkm')
   const ubah = (isi) => { setData({ ...data, ...isi }); kosongkan() }
   const [tahun, bulan] = data.bulan.split('-').map(Number)
+  const perluTanggal = PERLU_TANGGAL_TERDAFTAR.includes(data.jenis)
+  const omzetDigabung = OMZET_DIGABUNG.includes(data.jenis)
 
   const ambilOmzet = async () => {
     setMengambil(true)
     try {
-      const [omzet, sebelumnya] = await Promise.all([
+      const [omzet, sebelumnya, tahunLalu] = await Promise.all([
         totalPendapatan(`${data.bulan}-01`, hariTerakhir(tahun, bulan)),
         bulan > 1 ? totalPendapatan(`${tahun}-01-01`, hariTerakhir(tahun, bulan - 1)) : 0,
+        totalPendapatan(`${tahun - 1}-01-01`, `${tahun - 1}-12-31`),
       ])
-      ubah({ omzet: String(omzet), sebelumnya: String(sebelumnya) })
+      ubah({ omzet: String(omzet), sebelumnya: String(sebelumnya), ...(tahunLalu && { tahunLalu: String(tahunLalu) }) })
     } catch (err) {
       setGalat(extractError(err, 'Omzet dari pembukuan belum bisa diambil.'))
     }
@@ -96,30 +131,61 @@ function PphFinal() {
   }
   const kirim = (e) => {
     e.preventDefault()
-    hitung({ omzet_bulan_ini: Number(data.omzet) || 0, omzet_kumulatif_sebelum_bulan_ini: Number(data.sebelumnya) || 0, wp_orang_pribadi: data.orangPribadi })
+    hitung({
+      tahun_pajak: tahun,
+      jenis_wajib_pajak: data.jenis,
+      jenis_penghasilan: data.penghasilan,
+      tanggal_terdaftar: (perluTanggal && data.terdaftar) || null,
+      omzet_tahun_lalu: Number(data.tahunLalu),
+      omzet_lain_tahun_lalu: omzetDigabung ? Number(data.lainTahunLalu) : 0,
+      pernah_keluar_skema: data.pernahKeluar,
+      omzet_bulan_ini: Number(data.omzet),
+      omzet_kumulatif_sebelum_bulan_ini: Number(data.sebelumnya),
+    })
   }
 
   return (
     <Hitungan
       judulKosong="Hasil hitungan muncul di sini."
       galat={galat}
-      hasil={hasil && <HasilPph hasil={hasil} bulan={data.bulan} orangPribadi={data.orangPribadi} />}
+      hasil={hasil && <HasilPph hasil={hasil} data={data} />}
       formulir={(
-        <form onSubmit={kirim} className="space-y-6">
-          <div>
-            <p className="label">Pemilik usaha</p>
-            <Segmen label="Pemilik usaha" nilai={data.orangPribadi} onPilih={(orangPribadi) => ubah({ orangPribadi })} pilihan={[{ nilai: true, label: 'Orang pribadi' }, { nilai: false, label: 'Badan (CV, PT)' }]} />
-            <p className="mt-2 text-sm text-redup">{data.orangPribadi ? 'Omzet setahun sampai Rp500 juta tidak kena PPh. Di atasnya kena 0,5%.' : 'Tidak ada bagian omzet yang bebas. Tarif 0,5% dihitung dari rupiah pertama.'}</p>
-          </div>
-          <div className="flex flex-wrap items-end gap-3">
-            <Field label="Bulan">{(a) => <input {...a} type="month" required value={data.bulan} onChange={(e) => e.target.value && ubah({ bulan: e.target.value })} className="isian w-48" />}</Field>
-            <button type="button" onClick={ambilOmzet} disabled={mengambil} className="tombol tombol-biasa min-h-11">{mengambil ? 'Mengambil' : 'Ambil omzet dari pembukuan'}</button>
-          </div>
-          <div className="grid gap-5 sm:grid-cols-2">
-            <FieldNominal label={`Omzet ${namaBulan(data.bulan)}`} required nilai={data.omzet} onUbah={(omzet) => ubah({ omzet })} keterangan="Penjualan kotor, sebelum dikurangi biaya." />
-            <FieldNominal label="Omzet bulan-bulan sebelumnya" opsional nilai={data.sebelumnya} onUbah={(sebelumnya) => ubah({ sebelumnya })} keterangan={bulan > 1 ? `Januari sampai ${namaBulan(`${tahun}-${bulan - 1}`)}.` : 'Kosongkan untuk Januari.'} />
-          </div>
-          <button type="submit" disabled={sibuk || !data.omzet} className="tombol tombol-utama">{sibuk ? 'Menghitung' : 'Hitung PPh'}</button>
+        <form onSubmit={kirim} className="space-y-8">
+          <fieldset className="space-y-5">
+            <legend className="mb-4 font-semibold">Usahanya</legend>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Pilihan label="Jenis wajib pajak" nilai={data.jenis} onPilih={(jenis) => ubah({ jenis })} pilihan={WAJIB_PAJAK} />
+              <Pilihan label="Jenis penghasilan" nilai={data.penghasilan} onPilih={(penghasilan) => ubah({ penghasilan })} pilihan={PENGHASILAN} keterangan={PENGHASILAN.find((p) => p.nilai === data.penghasilan).isi} />
+              {perluTanggal && (
+                <Field label="Tanggal terdaftar" keterangan="Tanggal NPWP usaha terbit. Menentukan sampai kapan tarif 0,5% boleh dipakai.">
+                  {(a) => <input {...a} type="date" required value={data.terdaftar} onChange={(e) => ubah({ terdaftar: e.target.value })} className="isian" />}
+                </Field>
+              )}
+            </div>
+            <label className="flex cursor-pointer items-start gap-3">
+              <input type="checkbox" checked={data.pernahKeluar} onChange={(e) => ubah({ pernahKeluar: e.target.checked })} className="mt-1 size-4.5 shrink-0 accent-pandan" />
+              <span>Pernah pindah ke tarif umum<span className="block text-sm text-redup">Karena memilih sendiri lewat pemberitahuan ke kantor pajak{tahun > 2027 && ', atau karena omzet gabungannya pernah lewat Rp4,8 miliar'}.</span></span>
+            </label>
+          </fieldset>
+          <fieldset className="space-y-5 border-t border-garis pt-6">
+            <legend className="sr-only">Omzet</legend>
+            <div className="flex flex-wrap items-end gap-3">
+              <Field label="Bulan yang dihitung">{(a) => <input {...a} type="month" required value={data.bulan} onChange={(e) => e.target.value && ubah({ bulan: e.target.value })} className="isian w-48" />}</Field>
+              <button type="button" onClick={ambilOmzet} disabled={mengambil} className="tombol tombol-biasa min-h-11">{mengambil ? 'Mengambil' : 'Ambil omzet dari pembukuan'}</button>
+            </div>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <FieldNominal label={`Omzet ${namaBulan(data.bulan)}`} required nilai={data.omzet} onUbah={(omzet) => ubah({ omzet })} keterangan="Penjualan kotor, sebelum dikurangi biaya." />
+              <FieldNominal label="Omzet bulan-bulan sebelumnya" opsional nilai={data.sebelumnya} onUbah={(sebelumnya) => ubah({ sebelumnya })} keterangan={bulan > 1 ? `Januari sampai ${namaBulan(`${tahun}-${bulan - 1}`)}.` : 'Kosongkan untuk Januari.'} />
+              <FieldNominal label={`Omzet usaha setahun ${tahun - 1}`} required nilai={data.tahunLalu} onUbah={(tahunLalu) => ubah({ tahunLalu })} keterangan="Isi 0 kalau waktu itu belum ada usaha." />
+              {omzetDigabung && (
+                <FieldNominal
+                  label={`Omzet lain ${tahun - 1}`} opsional nilai={data.lainTahunLalu} onUbah={(lainTahunLalu) => ubah({ lainTahunLalu })}
+                  keterangan={data.jenis === 'koperasi' ? 'Dari luar negeri atau yang kena PPh final lain.' : 'Dari pekerjaan bebas, pasangan, PT perorangan milik sendiri, luar negeri, atau yang kena PPh final lain.'}
+                />
+              )}
+            </div>
+          </fieldset>
+          <button type="submit" disabled={sibuk || !data.omzet || !data.tahunLalu} className="tombol tombol-utama">{sibuk ? 'Menghitung' : 'Hitung PPh'}</button>
         </form>
       )}
     />
@@ -156,7 +222,7 @@ function Ppn() {
             <Segmen label="Harga di atas" nilai={data.termasuk} onPilih={(termasuk) => ubah({ termasuk })} pilihan={[{ nilai: false, label: 'Belum termasuk PPN' }, { nilai: true, label: 'Sudah termasuk PPN' }]} />
           </div>
           <label className="flex cursor-pointer items-start gap-3">
-            <input type="checkbox" checked={data.mewah} onChange={(e) => ubah({ mewah: e.target.checked })} className="mt-1 size-4.5 accent-pandan" />
+            <input type="checkbox" checked={data.mewah} onChange={(e) => ubah({ mewah: e.target.checked })} className="mt-1 size-4.5 shrink-0 accent-pandan" />
             <span>Barang mewah<span className="block text-sm text-redup">Barang yang kena PPnBM, misalnya mobil dan hunian mewah. Tarifnya 12%.</span></span>
           </label>
           <button type="submit" disabled={sibuk || !data.nilai} className="tombol tombol-utama">{sibuk ? 'Menghitung' : 'Hitung PPN'}</button>

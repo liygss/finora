@@ -5,6 +5,7 @@ from datetime import date, datetime
 from pydantic import BaseModel, ConfigDict
 
 from app.database.models import ChatRole
+from app.schemas.report_schema import PPhFinalUMKMRequest
 from app.schemas.transaction_schema import JurnalDetailInput
 
 
@@ -13,6 +14,7 @@ class ChatRequest(BaseModel):
     message: str
     page: str | None = None  # label halaman aktif user (untuk jawaban kontekstual)
     upload_id: str | None = None  # ID file upload untuk analisis mendalam
+    data_pajak: PPhFinalUMKMRequest | None = None
 
 
 class RetrievedSource(BaseModel):
@@ -28,13 +30,11 @@ class ChatResponse(BaseModel):
     sources: list[RetrievedSource] = []
     has_financial_data: bool = False  # True jika jawaban menggunakan data keuangan user
     corrected_message: str | None = None
+    data_pajak: PPhFinalUMKMRequest | None = None  # terisi selama hitungan pajak masih menunggu data
 
 
-class TaxConsultRequest(BaseModel):
+class TaxConsultRequest(PPhFinalUMKMRequest):
     session_id: str | None = None
-    wp_orang_pribadi: bool = True
-    omzet_bulan_ini: float
-    omzet_kumulatif_sebelum_bulan_ini: float = 0
     include_ppn: bool = False
     nilai_transaksi: float | None = None
     sudah_termasuk_ppn: bool = False
@@ -56,6 +56,7 @@ class TaxChatRequest(BaseModel):
     session_id: str | None = None
     message: str
     page: str | None = "Kalkulator Pajak"
+    data_pajak: PPhFinalUMKMRequest | None = None
 
 
 class TaxChatResponse(BaseModel):
@@ -64,6 +65,7 @@ class TaxChatResponse(BaseModel):
     calculation: dict | None = None
     sources: list[RetrievedSource] = []
     corrected_message: str | None = None
+    data_pajak: PPhFinalUMKMRequest | None = None
 
 
 class ChatMessageResponse(BaseModel):

@@ -11,6 +11,7 @@ from app.schemas.report_schema import (
     PPNRequest,
     PPNResponse,
 )
+from app.services import konsultasi_pajak
 
 router = APIRouter(prefix="/accounting/pajak", tags=["Accounting"])
 
@@ -21,7 +22,7 @@ def hitung_pph_final_umkm(
     _: User = Depends(require_active_user),
 ) -> PPhFinalUMKMResponse:
     try:
-        hasil = tax_engine.hitung_pph_final_umkm(**payload.model_dump())
+        hasil = konsultasi_pajak.hitung_pph(payload)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     return PPhFinalUMKMResponse.model_validate(hasil, from_attributes=True)

@@ -1,8 +1,9 @@
 """Schema response untuk laporan-laporan hasil accounting engine."""
 
 from datetime import date
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class ORMCompatibleModel(BaseModel):
@@ -221,15 +222,24 @@ class PenyesuaianPenyusutanInput(BaseModel):
 class PPhFinalUMKMRequest(BaseModel):
     omzet_bulan_ini: float
     omzet_kumulatif_sebelum_bulan_ini: float = 0
-    wp_orang_pribadi: bool = True
+    tahun_pajak: int = Field(default_factory=lambda: date.today().year, ge=2000, le=2100)
+    jenis_wajib_pajak: Literal["orang_pribadi", "pt_perorangan", "koperasi", "cv", "firma", "pt", "bumdes"] | None = None
+    jenis_penghasilan: Literal["usaha", "jasa_keahlian", "final_lain"] = "usaha"
+    tanggal_terdaftar: date | None = None
+    omzet_tahun_lalu: float | None = None
+    omzet_lain_tahun_lalu: float = 0
+    pernah_keluar_skema: bool = False
 
 
 class PPhFinalUMKMResponse(BaseModel):
+    kelayakan: Literal["bisa", "tidak_bisa", "belum_pasti"]
     omzet_bulan_ini: float
     omzet_kumulatif_tahun_berjalan: float
-    omzet_kena_pajak: float
-    pph_final_terutang: float
+    omzet_kena_pajak: float | None
+    pph_final_terutang: float | None
     catatan: str
+    dasar_hukum: str
+    data_kurang: list[str]
 
 
 class PPNRequest(BaseModel):
