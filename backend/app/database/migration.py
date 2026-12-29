@@ -14,6 +14,10 @@ ia hanya membuat tabel yang belum ada (idempotent), tapi begitu Alembic
 dipakai, jadikan Alembic sebagai satu-satunya sumber kebenaran skema.
 """
 
+from sqlalchemy import exists, inspect, text
+from sqlalchemy.orm import Session
+
+from app.accounting.akun import tambah_akun_yang_belum_ada
 from app.config.logging import get_logger, setup_logging
 from app.config.settings import settings
 from app.database.database import Base, SessionLocal, engine
@@ -67,7 +71,6 @@ COA_TEMPLATES: dict[str, dict] = {
             ("1-1000", "Kas", KategoriAkun.ASET, "Aset Lancar", SaldoNormal.DEBIT),
             ("1-1100", "Bank", KategoriAkun.ASET, "Aset Lancar", SaldoNormal.DEBIT),
             ("1-1200", "Piutang Usaha", KategoriAkun.ASET, "Aset Lancar", SaldoNormal.DEBIT),
-            ("1-1300", "Uang Muka Pelanggan", KategoriAkun.ASET, "Aset Lancar", SaldoNormal.DEBIT),
             ("1-1400", "Perlengkapan", KategoriAkun.ASET, "Aset Lancar", SaldoNormal.DEBIT),
             ("1-2000", "Peralatan", KategoriAkun.ASET, "Aset Tetap", SaldoNormal.DEBIT),
             ("1-2100", "Akumulasi Penyusutan Peralatan", KategoriAkun.ASET, "Aset Tetap", SaldoNormal.KREDIT),
@@ -210,8 +213,6 @@ def _safe_default(col):
 
 def _auto_migrate() -> None:
     """Tambah kolom yang hilang pada tabel yang sudah ada (forward-only)."""
-    from sqlalchemy import inspect, text
-
     inspector = inspect(engine)
     migrations_done = 0
     for table_name, table in Base.metadata.tables.items():
@@ -237,8 +238,6 @@ def _auto_migrate() -> None:
 
 def _repair_plan_column() -> None:
     """Baris lama hasil ALTER TABLE ADD COLUMN berisi plan='' -> normalisasi ke FREE."""
-    from sqlalchemy import inspect, text
-
     inspector = inspect(engine)
     if not inspector.has_table("users"):
         return
@@ -258,8 +257,6 @@ def _ensure_indexes() -> None:
     Dashboard & laporan hampir selalu memfilter (created_by_id, tanggal),
     jadi index komposit ini mencegah full-scan jurnal_umum per request.
     """
-    from sqlalchemy import inspect, text
-
     inspector = inspect(engine)
     if not inspector.has_table("jurnal_umum"):
         return
@@ -283,7 +280,21 @@ def _ensure_indexes() -> None:
         ))
 
 
+def _tolak_skema_lama() -> None:
+    """Skema lama berbagi daftar akun antar pengguna dan tidak bisa diubah lewat ADD COLUMN."""
+    inspector = inspect(engine)
+    if not inspector.has_table("akun"):
+        return
+    if "user_id" in {kolom["name"] for kolom in inspector.get_columns("akun")}:
+        return
+    raise RuntimeError(
+        "Database ini memakai skema lama yang daftar akunnya masih bersama. "
+        "Simpan file lamanya, lalu arahkan SQLITE_PATH di .env ke file baru."
+    )
+
+
 def create_tables() -> None:
+    _tolak_skema_lama()
     logger.info("Membuat tabel database (jika belum ada)...")
     Base.metadata.create_all(bind=engine)
     _auto_migrate()
@@ -292,7 +303,7 @@ def create_tables() -> None:
     logger.info("Tabel database siap.")
 
 
-def seed_bootstrap_admin(db: "Session | None" = None) -> None:
+def seed_bootstrap_admin(db: Session | None = None) -> None:
     """Pastikan email BOOTSTRAP_ADMIN_EMAIL menjadi ADMIN.
 
     - Bila user sudah ada: role di-upgrade ke ADMIN, aktif, dan ditandai
@@ -337,27 +348,14 @@ def seed_bootstrap_admin(db: "Session | None" = None) -> None:
 
 
 def seed_chart_of_accounts() -> None:
-    """Isi akun default kalau tabel akun masih kosong. Aman dipanggil berulang kali."""
+    """Isi akun default untuk pengguna yang belum punya akun, mis. admin dari .env."""
     db = SessionLocal()
     try:
-        existing_codes = {a.kode_akun for a in db.query(Akun.kode_akun).all()}
-        new_accounts = [
-            Akun(
-                kode_akun=kode,
-                nama_akun=nama,
-                kategori=kategori,
-                sub_kategori=sub,
-                saldo_normal=saldo_normal,
-            )
-            for kode, nama, kategori, sub, saldo_normal in DEFAULT_CHART_OF_ACCOUNTS
-            if kode not in existing_codes
-        ]
-        if new_accounts:
-            db.add_all(new_accounts)
-            db.commit()
-            logger.info("Menambahkan %d akun default (SAK EMKM).", len(new_accounts))
-        else:
-            logger.info("Chart of accounts sudah terisi, skip seeding.")
+        tanpa_akun = db.query(User.id).filter(~exists().where(Akun.user_id == User.id)).all()
+        for (user_id,) in tanpa_akun:
+            tambah_akun_yang_belum_ada(db, user_id, DEFAULT_CHART_OF_ACCOUNTS)
+        db.commit()
+        logger.info("Akun default diisi untuk %d pengguna.", len(tanpa_akun))
     finally:
         db.close()
 
@@ -365,8 +363,8 @@ def seed_chart_of_accounts() -> None:
 def run() -> None:
     setup_logging()
     create_tables()
-    seed_chart_of_accounts()
     seed_bootstrap_admin()
+    seed_chart_of_accounts()
 
 
 if __name__ == "__main__":

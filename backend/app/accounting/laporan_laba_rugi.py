@@ -31,6 +31,8 @@ class BarisLaporan:
 @dataclass
 class LaporanLabaRugi:
     tanggal_per: date | None
+    tanggal_mulai: date | None = None
+    tanggal_akhir: date | None = None
     pendapatan: list[BarisLaporan] = field(default_factory=list)
     hpp: list[BarisLaporan] = field(default_factory=list)
     beban_operasional: list[BarisLaporan] = field(default_factory=list)
@@ -59,7 +61,8 @@ class LaporanLabaRugi:
 def get_laporan_laba_rugi(
     db: Session,
     tanggal_per: date | None = None,
-    user_id: str | None = None,
+    *,
+    user_id: str,
     tanggal_mulai: date | None = None,
     tanggal_akhir: date | None = None,
     upload_id: str | None = None,
@@ -67,19 +70,15 @@ def get_laporan_laba_rugi(
     neraca_saldo = get_neraca_saldo(
         db, tanggal_per, user_id=user_id,
         tanggal_mulai=tanggal_mulai, tanggal_akhir=tanggal_akhir,
-        upload_id=upload_id,
+        upload_id=upload_id, tanpa_penutup=True,
     )
-    laporan = LaporanLabaRugi(tanggal_per=tanggal_per)
+    laporan = LaporanLabaRugi(tanggal_per, tanggal_mulai, tanggal_akhir)
 
     for baris in neraca_saldo.baris:
         if baris.kategori == KategoriAkun.PENDAPATAN.value:
-            # Pendapatan bersaldo normal kredit -> nilainya ada di kolom kredit
-            laporan.pendapatan.append(BarisLaporan(baris.kode_akun, baris.nama_akun, baris.kredit))
+            laporan.pendapatan.append(BarisLaporan(baris.kode_akun, baris.nama_akun, baris.saldo_kredit))
         elif baris.kategori == KategoriAkun.BEBAN.value:
-            nilai = baris.debit  # beban bersaldo normal debit
-            if baris.kode_akun.startswith(KODE_AKUN_HPP_PREFIX):
-                laporan.hpp.append(BarisLaporan(baris.kode_akun, baris.nama_akun, nilai))
-            else:
-                laporan.beban_operasional.append(BarisLaporan(baris.kode_akun, baris.nama_akun, nilai))
+            kelompok = laporan.hpp if baris.kode_akun.startswith(KODE_AKUN_HPP_PREFIX) else laporan.beban_operasional
+            kelompok.append(BarisLaporan(baris.kode_akun, baris.nama_akun, baris.saldo_debit))
 
     return laporan

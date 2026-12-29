@@ -27,6 +27,9 @@ qdrant-client==1.19.1
 
 # --- Embedding lokal (RAG) ---
 fastembed==0.4.1
+# Rilis yang lebih baru diblokir Smart App Control di Windows 11.
+grpcio==1.76.0
+py-rust-stemmers==0.1.5
 
 # --- Auth ---
 python-jose[cryptography]==3.3.0

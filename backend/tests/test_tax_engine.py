@@ -3,11 +3,8 @@
 import pytest
 
 from app.accounting.tax_engine import (
-    TARIF_PPH_FINAL_UMKM,
     TARIF_PPN_UMUM,
     TARIF_PPN_BARANG_MEWAH,
-    BATAS_OMZET_TIDAK_KENA_PAJAK_TAHUNAN,
-    BATAS_OMZET_PP_55_TAHUNAN,
     hitung_pph_final_umkm,
     hitung_ppn,
     hitung_ppn_dari_harga_termasuk_pajak,

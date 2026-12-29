@@ -72,12 +72,6 @@ class UserResponse(BaseModel):
     created_at: datetime
 
 
-class Token(BaseModel):
-    access_token: str
-    token_type: str = "bearer"
-    user: UserResponse
-
-
 class AdminUserCreate(BaseModel):
     """Admin membuat user baru (bisa langsung sebagai ADMIN)."""
     email: EmailStr

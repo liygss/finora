@@ -1,12 +1,15 @@
-from collections import defaultdict
+import re
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import date
-import re
 from statistics import median
 
+import pandas as pd
 from sqlalchemy.orm import Session
 
-from app.database.models import JurnalDetail, JurnalUmum, UploadedFile
+from app.accounting.format import baca_nominal, format_rupiah
+from app.database.models import JurnalUmum
+from app.services.ingestion.kolom_transaksi import DESKRIPSI, JUMLAH, TANGGAL, kenali_kolom
 
 MAX_JURNAL_DIPERIKSA = 500
 MAX_TEMUAN = 20
@@ -23,36 +26,8 @@ class TemuanAnomali:
     nominal: float | None = None
 
 
-def _fmt_rp(value: float) -> str:
-    if value == int(value):
-        return f"Rp {value:,.0f}".replace(",", ".")
-    return f"Rp {value:,.2f}".replace(",", ".")
-
-
 def _normal_deskripsi(text: str) -> str:
     return re.sub(r"\s+", " ", (text or "").lower()).strip()
-
-
-def _to_float(value) -> float | None:
-    if value is None:
-        return None
-    if isinstance(value, (int, float)):
-        return float(value)
-    text = str(value).lower().replace("rp", "").replace(" ", "").strip()
-    if not text:
-        return None
-    if "." in text and "," in text:
-        text = text.replace(",", "") if text.rfind(".") > text.rfind(",") else text.replace(".", "").replace(",", ".")
-    elif re.fullmatch(r"\d{1,3}(\.\d{3})+", text):
-        text = text.replace(".", "")
-    elif re.fullmatch(r"\d{1,3}(,\d{3})+", text):
-        text = text.replace(",", "")
-    else:
-        text = text.replace(",", ".")
-    try:
-        return float(text)
-    except ValueError:
-        return None
 
 
 def _tambah(daftar: list[TemuanAnomali], temuan: TemuanAnomali) -> None:
@@ -70,6 +45,11 @@ def _batas_outlier(values: list[float]) -> tuple[float, float] | None:
         mad = max(deviasi) or 1.0
     rentang = 3 * 1.4826 * mad
     return tengah - rentang, tengah + rentang
+
+
+def _di_luar_rentang(batas: tuple[float, float]) -> str:
+    bawah, atas = batas
+    return f"Nominal di luar rentang wajar {format_rupiah(max(bawah, 0))} sampai {format_rupiah(atas)}"
 
 
 def detect_from_journals(
@@ -104,7 +84,7 @@ def detect_from_journals(
                 no_bukti=jurnal.no_bukti,
                 tanggal=tanggal,
                 deskripsi=jurnal.deskripsi,
-                detail=f"Debit {_fmt_rp(total_debit)} vs kredit {_fmt_rp(total_kredit)}, selisih {_fmt_rp(selisih)}",
+                detail=f"Debit {format_rupiah(total_debit)} vs kredit {format_rupiah(total_kredit)}, selisih {format_rupiah(selisih)}",
                 nominal=selisih,
             ))
 
@@ -129,7 +109,7 @@ def detect_from_journals(
                     no_bukti=jurnal.no_bukti,
                     tanggal=tanggal,
                     deskripsi=jurnal.deskripsi,
-                    detail=f"Akun {nama_akun} memiliki debit {_fmt_rp(debit)} dan kredit {_fmt_rp(kredit)}",
+                    detail=f"Akun {nama_akun} memiliki debit {format_rupiah(debit)} dan kredit {format_rupiah(kredit)}",
                 ))
             if detail.akun is not None and not detail.akun.is_active:
                 _tambah(temuan, TemuanAnomali(
@@ -182,85 +162,54 @@ def detect_from_journals(
                     no_bukti=jurnal.no_bukti,
                     tanggal=tanggal,
                     deskripsi=jurnal.deskripsi,
-                    detail=f"Nominal di luar rentang wajar {_fmt_rp(max(bawah, 0))} – {_fmt_rp(atas)}",
+                    detail=_di_luar_rentang(batas),
                     nominal=nilai,
                 ))
 
     return temuan
 
 
-def detect_from_staged_file(uploaded_file: UploadedFile) -> list[TemuanAnomali]:
-    try:
-        from app.services.ingestion.file_loader import load_file
-        from app.services.ingestion.csv_to_jurnal import (
-            COL_DESKRIPSI,
-            COL_JUMLAH,
-            COL_TANGGAL,
-            _build_column_map,
+def detect_from_table(tabel: pd.DataFrame, nama_file: str) -> list[TemuanAnomali]:
+    """Baris kembar dan nominal mencolok di file yang belum disimpan ke jurnal."""
+    tabel = kenali_kolom(tabel)
+    if JUMLAH not in tabel.columns:
+        return []
+
+    baris_tabel = [
+        (
+            str(baris.get(TANGGAL, "-")),
+            str(baris.get(DESKRIPSI, "-")),
+            abs(baca_nominal(baris[JUMLAH]) or 0.0),
         )
-
-        source = uploaded_file.file_bytes or uploaded_file.stored_path
-        if not source:
-            return []
-        doc = load_file(source, uploaded_file.file_type)
-        df = doc.get_transaction_dataframe()
-        if df is None or df.empty:
-            return []
-
-        columns = _build_column_map(list(df.columns))
-        kolom_tanggal = next((k for k, v in columns.items() if v == COL_TANGGAL), None)
-        kolom_deskripsi = next((k for k, v in columns.items() if v == COL_DESKRIPSI), None)
-        kolom_jumlah = next((k for k, v in columns.items() if v == COL_JUMLAH), None)
-        if kolom_jumlah is None:
-            return []
-
-        temuan: list[TemuanAnomali] = []
-        grup_duplikat: dict[tuple, int] = defaultdict(int)
-        nilai: list[float] = []
-
-        for _, row in df.iterrows():
-            nominal = _to_float(row.get(kolom_jumlah))
-            if nominal is not None:
-                nilai.append(abs(nominal))
-            tanggal = str(row.get(kolom_tanggal, "-")) if kolom_tanggal else "-"
-            deskripsi = _normal_deskripsi(str(row.get(kolom_deskripsi, "-"))) if kolom_deskripsi else "-"
-            grup_duplikat[(tanggal, deskripsi, round(nominal or 0, 2))] += 1
-
-        for (tanggal, deskripsi, nominal), jumlah in grup_duplikat.items():
-            if jumlah < 2:
-                continue
+        for baris in tabel.to_dict("records")
+    ]
+    temuan: list[TemuanAnomali] = []
+    kembar = Counter((tanggal, _normal_deskripsi(deskripsi), nominal) for tanggal, deskripsi, nominal in baris_tabel)
+    for (tanggal, deskripsi, nominal), jumlah in kembar.items():
+        if jumlah > 1:
             _tambah(temuan, TemuanAnomali(
                 jenis="Baris duplikat",
                 tingkat="SEDANG",
-                no_bukti=uploaded_file.original_filename,
+                no_bukti=nama_file,
                 tanggal=tanggal,
-                deskripsi=deskripsi or "-",
+                deskripsi=deskripsi,
                 detail=f"{jumlah} baris dengan tanggal, deskripsi, dan nominal sama",
-                nominal=float(nominal),
+                nominal=nominal,
             ))
 
-        batas = _batas_outlier(nilai)
-        if batas:
-            bawah, atas = batas
-            for idx, row in df.iterrows():
-                nominal = _to_float(row.get(kolom_jumlah))
-                if nominal is None or (bawah <= abs(nominal) <= atas):
-                    continue
-                tanggal = str(row.get(kolom_tanggal, "-")) if kolom_tanggal else "-"
-                deskripsi = str(row.get(kolom_deskripsi, "-")) if kolom_deskripsi else "-"
-                _tambah(temuan, TemuanAnomali(
-                    jenis="Nominal outlier",
-                    tingkat="SEDANG",
-                    no_bukti=uploaded_file.original_filename,
-                    tanggal=tanggal,
-                    deskripsi=deskripsi,
-                    detail=f"Nominal di luar rentang wajar {_fmt_rp(max(bawah, 0))} – {_fmt_rp(atas)}",
-                    nominal=abs(nominal),
-                ))
-
-        return temuan
-    except Exception:
-        return []
+    batas = _batas_outlier([nominal for _, _, nominal in baris_tabel if nominal])
+    for tanggal, deskripsi, nominal in baris_tabel if batas else ():
+        if nominal and not batas[0] <= nominal <= batas[1]:
+            _tambah(temuan, TemuanAnomali(
+                jenis="Nominal outlier",
+                tingkat="SEDANG",
+                no_bukti=nama_file,
+                tanggal=tanggal,
+                deskripsi=deskripsi,
+                detail=_di_luar_rentang(batas),
+                nominal=nominal,
+            ))
+    return temuan
 
 
 def render_anomaly_context(temuan: list[TemuanAnomali], sumber: str) -> str:
@@ -278,7 +227,7 @@ def render_anomaly_context(temuan: list[TemuanAnomali], sumber: str) -> str:
     lines.append("| Jenis | Tingkat | No. Bukti | Tanggal | Deskripsi | Detail | Nominal |")
     lines.append("|-------|---------|-----------|---------|-----------|--------|---------|")
     for item in temuan:
-        nominal = _fmt_rp(item.nominal) if item.nominal is not None else "-"
+        nominal = format_rupiah(item.nominal) if item.nominal is not None else "-"
         lines.append(
             f"| {item.jenis} | {item.tingkat} | {item.no_bukti} | {item.tanggal} | "
             f"{item.deskripsi} | {item.detail} | {nominal} |"

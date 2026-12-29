@@ -1,7 +1,5 @@
 """Tests untuk jurnal umum: input validation, cookie auth."""
 
-import pytest
-
 
 class TestJurnalAuth:
     def test_list_jurnal_requires_auth(self, client):
@@ -16,11 +14,12 @@ class TestJurnalAuth:
 
 class TestJurnalValidation:
     def test_jurnal_validate_totals_mismatch(self, auth_client, db):
-        from app.database.models import Akun, SaldoNormal
+        from app.database.models import Akun, SaldoNormal, User
 
-        db.add(Akun(kode_akun="1101", nama_akun="Kas", kategori="AKTIVA",
+        user_id = db.query(User).one().id
+        db.add(Akun(user_id=user_id, kode_akun="1101", nama_akun="Kas", kategori="AKTIVA",
                      saldo_normal=SaldoNormal.DEBIT, is_active=True))
-        db.add(Akun(kode_akun="8101", nama_akun="Pendapatan", kategori="PENDAPATAN",
+        db.add(Akun(user_id=user_id, kode_akun="8101", nama_akun="Pendapatan", kategori="PENDAPATAN",
                      saldo_normal=SaldoNormal.KREDIT, is_active=True))
         db.commit()
 
@@ -37,9 +36,10 @@ class TestJurnalValidation:
         assert resp.status_code == 422
 
     def test_jurnal_validate_debit_kredit_same_line(self, auth_client, db):
-        from app.database.models import Akun, SaldoNormal
+        from app.database.models import Akun, SaldoNormal, User
 
-        db.add(Akun(kode_akun="1101", nama_akun="Kas", kategori="AKTIVA",
+        user_id = db.query(User).one().id
+        db.add(Akun(user_id=user_id, kode_akun="1101", nama_akun="Kas", kategori="AKTIVA",
                      saldo_normal=SaldoNormal.DEBIT, is_active=True))
         db.commit()
 
@@ -55,9 +55,10 @@ class TestJurnalValidation:
         assert resp.status_code == 422
 
     def test_jurnal_min_two_details(self, auth_client, db):
-        from app.database.models import Akun, SaldoNormal
+        from app.database.models import Akun, SaldoNormal, User
 
-        db.add(Akun(kode_akun="1101", nama_akun="Kas", kategori="AKTIVA",
+        user_id = db.query(User).one().id
+        db.add(Akun(user_id=user_id, kode_akun="1101", nama_akun="Kas", kategori="AKTIVA",
                      saldo_normal=SaldoNormal.DEBIT, is_active=True))
         db.commit()
 

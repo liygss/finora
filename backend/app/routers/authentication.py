@@ -7,29 +7,33 @@ from slowapi import Limiter
 from slowapi.util import get_remote_address
 from sqlalchemy.orm import Session
 
+from app.accounting.akun import tambah_akun_yang_belum_ada
 from app.config.logging import get_logger
 from app.config.settings import settings
 from app.database.database import get_db
+from app.database.migration import DEFAULT_CHART_OF_ACCOUNTS
 from app.database.models import PlanUser, User, utc_now
 from app.middleware.auth import (
     COOKIE_NAME,
     PASSWORD_RESET_MAX_AGE,
     create_access_token,
+    create_email_verification_token,
     create_password_reset_token,
     get_current_user,
     hash_password,
     validate_password_complexity,
+    verify_email_verification_token,
     verify_password,
     verify_password_reset_token,
 )
 from app.schemas.auth_schema import (
     ForgotPasswordRequest,
     ResetPasswordRequest,
-    Token,
     UserLogin,
     UserRegister,
     UserResponse,
 )
+from app.services.email_service import send_password_reset_email, send_verification_email
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 logger = get_logger(__name__)
@@ -54,9 +58,7 @@ def register(
     if existing:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email sudah terdaftar")
 
-    # Generate verification token
-    from app.middleware.auth import create_download_token
-    verification_token = create_download_token("verify:" + payload.email)
+    verification_token = create_email_verification_token(payload.email)
 
     user = User(
         email=payload.email,
@@ -68,16 +70,12 @@ def register(
         verification_token=verification_token,
     )
     db.add(user)
+    db.flush()
+    tambah_akun_yang_belum_ada(db, user.id, DEFAULT_CHART_OF_ACCOUNTS)
     db.commit()
     db.refresh(user)
 
-    # Kirim email verifikasi (best effort — jangan block registrasi)
-    try:
-        from app.services.email_service import send_verification_email
-        send_verification_email(payload.email, verification_token, payload.full_name)
-    except Exception as exc:
-        logger.warning("Gagal mengirim email verifikasi ke %s: %s", payload.email, exc)
-
+    send_verification_email(payload.email, verification_token, payload.full_name)
     logger.info("User baru terdaftar: %s", user.email)
     return user
 
@@ -139,14 +137,7 @@ def verify_email(
     token: str,
     db: Session = Depends(get_db),
 ) -> dict:
-    """Verifikasi email user via token."""
-    from app.middleware.auth import verify_download_token
-    try:
-        payload = verify_download_token(token, max_age=86400)  # 24 jam
-    except HTTPException:
-        raise HTTPException(status_code=400, detail="Token verifikasi tidak valid atau sudah kedaluwarsa")
-
-    # Cari user berdasarkan token
+    verify_email_verification_token(token)
     user = db.query(User).filter(User.verification_token == token).first()
     if not user:
         raise HTTPException(status_code=404, detail="User tidak ditemukan")
@@ -178,13 +169,7 @@ def forgot_password(
         user.reset_password_expires = datetime.utcnow() + timedelta(seconds=PASSWORD_RESET_MAX_AGE)
         db.commit()
 
-        try:
-            from app.services.email_service import send_password_reset_email
-            send_password_reset_email(user.email, token, user.full_name)
-        except Exception as exc:
-            logger.warning("Gagal mengirim email reset password ke %s: %s", user.email, exc)
-
-        logger.info("Link reset password dikirim ke %s", user.email)
+        send_password_reset_email(user.email, token, user.full_name)
 
     return {"detail": "Jika email terdaftar, link reset password telah dikirim."}
 

@@ -1,7 +1,6 @@
 import axios from 'axios'
 
-// Di web dev: '/api' (di-proxy Vite ke backend).
-// Di desktop/built: bisa diarahkan ke URL backend langsung via VITE_API_URL.
+// '/api' diteruskan Vite ke backend; isi VITE_API_URL kalau backend ada di alamat lain.
 const baseURL = import.meta.env.VITE_API_URL || '/api'
 
 let _onUnauthorized = null

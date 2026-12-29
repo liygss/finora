@@ -17,7 +17,15 @@ createRoot(document.getElementById('root')).render(
         <BrowserRouter>
           <AuthProvider>
             <App />
-            <Toaster position="top-right" toastOptions={{ duration: 3000, style: { fontSize: '14px' } }} />
+            <Toaster
+              position="bottom-center"
+              toastOptions={{
+                duration: 4000,
+                style: { background: 'var(--color-tinta)', color: '#fff', border: '1px solid var(--color-garis-kuat)', borderRadius: 4, fontSize: 15 },
+                success: { iconTheme: { primary: '#63c5a1', secondary: '#14201b' } },
+                error: { iconTheme: { primary: '#f29a8b', secondary: '#14201b' } },
+              }}
+            />
           </AuthProvider>
         </BrowserRouter>
       </ThemeProvider>

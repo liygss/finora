@@ -1,0 +1,66 @@
+.hero {
+  position: relative;
+  min-height: max(100svh, 680px);
+  display: grid;
+  grid-template: auto 1fr 64px / 55fr 45fr;
+  overflow: hidden;
+  background: var(--color-malam);
+  color: #fff;
+  color-scheme: dark;
+}
+.hero-pintu {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 88px clamp(16px, 4vw, 64px) 40px;
+}
+.hero-kios { position: relative; background: #dfe8e3; }
+.hero-latar { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.hero-kanopi { position: absolute; z-index: 2; top: 0; left: -14px; width: calc(100% + 14px); height: 74px; }
+.hero-trotoar { position: relative; z-index: 2; grid-column: 1 / -1; background: #1b2822; border-top: 5px solid #33463d; }
+
+.berkas {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: 40px;
+  width: min(400px, calc(100% - 32px));
+  transform: translateX(-50%);
+  color: #14201b;
+}
+.berkas-kertas {
+  background: #fff;
+  padding: 22px 22px 34px;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 20px 100%;
+}
+.berkas-redup { font: 13px/1.4 var(--font-mono); color: #4d5c55; }
+.berkas-lapis { position: relative; }
+.berkas-isi { position: absolute; inset: 0; padding: 10px 0; opacity: 0; visibility: hidden; transition: opacity .3s, visibility .3s; }
+.berkas-isi[data-tampil='true'] { opacity: 1; visibility: visible; }
+.berkas-baris { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
+.berkas-kolom { display: grid; grid-template-columns: 1fr 88px 88px; }
+.berkas-kolom > :nth-child(n + 2) { text-align: right; }
+.berkas-tetap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 54px;
+  margin: 0 -22px;
+  padding: 0 22px;
+  background: #0b6b4f;
+  color: #fff;
+  font-weight: 500;
+}
+.berkas-tetap > span { position: absolute; left: 22px; opacity: 0; transition: opacity .3s; }
+.berkas-tetap > span[data-tampil='true'] { opacity: 1; }
+.berkas-tetap > b { margin-left: auto; font: 20px/1.6 var(--font-mono); transition: transform .6s cubic-bezier(.3, .8, .3, 1), font-size .3s; }
+[data-tahap='jurnal'] .berkas-tetap > b { transform: translateX(-88px); font-size: 15px; }
+
+@media (max-width: 820px) {
+  .hero { grid-template: auto 1fr 480px 48px / 1fr; }
+  .hero-pintu { padding-block: 40px 56px; }
+  .hero-kanopi { left: 0; width: 100%; }
+  .berkas { bottom: 24px; }
+}

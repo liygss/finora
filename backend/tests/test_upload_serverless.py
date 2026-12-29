@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from app.database.models import StatusUpload, UploadedFile
+from app.database.models import StatusUpload, UploadedFile, User
 
 CSV_TRANSAKSI = (
     "Tanggal,Keterangan,Debit,Kredit\n"
@@ -27,7 +27,7 @@ CSV_TRANSAKSI = (
 ).encode()
 
 
-def _seed_coa(db) -> None:
+def _seed_coa(db, user_id: str) -> None:
     """Seed chart of accounts supaya auto-jurnal bisa membuat jurnal.
 
     Pola yang sama dipakai tests/test_csv_tolerant.py.
@@ -39,6 +39,7 @@ def _seed_coa(db) -> None:
     with open(coa_path, encoding="utf-8") as f:
         for row in csv.DictReader(f):
             db.add(Akun(
+                user_id=user_id,
                 kode_akun=row["kode_akun"].strip(),
                 nama_akun=row["nama_akun"].strip(),
                 kategori=KategoriAkun(row["kategori"].strip()),
@@ -49,10 +50,11 @@ def _seed_coa(db) -> None:
     db.commit()
 
 
-@pytest.fixture(autouse=True)
-def seeded_coa(db):
-    """Setiap tes butuh akun ada, kalau tidak auto-jurnal menghasilkan 0 baris."""
-    _seed_coa(db)
+@pytest.fixture()
+def auth_client(auth_client, db):
+    """Pengguna tes butuh akun, kalau tidak auto-jurnal menghasilkan 0 baris."""
+    _seed_coa(db, db.query(User).filter(User.email == "test@example.com").one().id)
+    return auth_client
 
 
 @pytest.fixture()
@@ -160,20 +162,12 @@ def test_pesan_error_tidak_membocorkan_path_internal(auth_client, db, monkeypatc
 # ---------------------------------------------------------------------------
 # Penyimpanan bytes & best-effort disk
 # ---------------------------------------------------------------------------
-def test_upload_simpan_bytes_walau_disk_tidak_writable(auth_client, db, monkeypatch):
-    """Gagal tulis disk tidak lagi membatalkan upload."""
-    from app.routers import upload as upload_router
-
-    def _gagal_tulis(*a, **k):
-        raise OSError(28, "No space left on device")
-
-    monkeypatch.setattr(upload_router, "resolve_writable_dir", _gagal_tulis)
+def test_upload_menyimpan_isi_di_database_tanpa_menulis_ke_disk(auth_client, db):
     files = {"file": ("trx.csv", io.BytesIO(CSV_TRANSAKSI), "text/csv")}
     resp = auth_client.post("/upload/file", files=files)
 
     assert resp.status_code == 201, resp.text
-    upload_id = resp.json()["id"]
-    row = db.query(UploadedFile).filter(UploadedFile.id == upload_id).first()
+    row = db.query(UploadedFile).filter(UploadedFile.id == resp.json()["id"]).first()
     assert row.file_bytes == CSV_TRANSAKSI
     assert row.stored_path == ""
 
@@ -192,7 +186,6 @@ def test_file_bytes_dibaca_sebagai_bytes_bukan_path(db, auth_client):
 def test_upload_lama_tanpa_bytes_tetap_bisa_diproses_via_path(db, auth_client, tmp_path, stub_rag):
     """File yang dibuat sebelum kolom file_bytes ada harus tetap bisa di-commit."""
     from app.middleware.auth import decode_access_token
-    from app.database.models import User
 
     path = tmp_path / "lama.csv"
     path.write_bytes(CSV_TRANSAKSI)

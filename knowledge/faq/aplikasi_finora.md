@@ -2,15 +2,12 @@
 
 ## Tentang Finora
 
-Finora adalah aplikasi pembukuan dan konsultasi pajak berbasis desktop untuk
+Finora adalah aplikasi web pembukuan dan konsultasi pajak untuk
 pelaku UMKM di Indonesia. Aplikasi ini dibangun berdasarkan standar SAK EMKM
 (Sistem Akuntansi Keuangan Entitas Mikro, Kecil, dan Menengah) serta dilengkapi
 asisten AI (chatbot) yang bisa menjawab pertanyaan seputar akuntansi dan pajak.
 
-Finora berjalan sebagai aplikasi desktop (Electron) dan tersedia untuk:
-- **macOS** (file installer: .dmg)
-- **Windows** (file installer: .exe / NSIS)
-- **Linux** (file installer: .AppImage)
+Finora dibuka lewat browser di komputer atau ponsel, tanpa memasang aplikasi.
 
 ## Fitur Utama Finora
 

@@ -10,8 +10,7 @@ Kalau provider utama gagal (mis. kuota cloud habis), service otomatis mencoba
 Ollama lokal lewat OLLAMA_FALLBACK_* supaya chat tetap bisa dipakai.
 
 Embedding TIDAK lewat service ini lagi — pindah ke app/llm/embedding_service.py
-(karena Ollama Cloud tidak mendukung model embedding, dan embedding lokal via
-fastembed lebih cocok untuk aplikasi desktop).
+(karena Ollama Cloud tidak mendukung model embedding).
 """
 
 import threading

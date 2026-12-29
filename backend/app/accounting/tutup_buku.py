@@ -1,7 +1,7 @@
 """
 Tutup Buku (Closing Entries) Tahunan.
 
-Prinsip sesuai siklus akuntansi yang sudah dirancang di codebase (SAK EMKM):
+Urutan sesuai siklus akuntansi SAK EMKM:
     1. Hitung saldo akun Pendapatan & Beban sepanjang tahun fiskal.
     2. Buat Jurnal Penutup (jenis = PENUTUP) yang "men-nol-kan" akun tersebut:
        - D semua akun Pendapatan (menghilangkan saldo kreditnya)
@@ -12,23 +12,15 @@ Prinsip sesuai siklus akuntansi yang sudah dirancang di codebase (SAK EMKM):
     5. Catat satu record tutup_buku per (user, tahun) agar tidak dobel.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import date
 
-from sqlalchemy import func
+from sqlalchemy import extract
 from sqlalchemy.orm import Session
 
-from app.accounting.jurnal_umum import JurnalDetailInputDTO, JurnalError, buat_jurnal
-from app.accounting.periode import get_tahun_tertutup
-from app.database.models import (
-    Akun,
-    JenisJurnal,
-    JurnalDetail,
-    JurnalUmum,
-    KategoriAkun,
-    SaldoNormal,
-    TutupBuku,
-)
+from app.accounting.jurnal_umum import JurnalDetailInputDTO, JurnalError, next_no_bukti, tambah_jurnal
+from app.accounting.neraca_saldo import get_neraca_saldo
+from app.database.models import JenisJurnal, JurnalUmum, KategoriAkun, TutupBuku
 
 KODE_LABA_DITAHAN = "3-3000"
 KODE_PRIVE = "3-2000"
@@ -47,7 +39,7 @@ class TutupBukuStatusRow:
 class TutupBukuAkunSaldo:
     kode_akun: str
     nama_akun: str
-    saldo: float  # saldo bersih pada sisi saldo normal akun (biasanya positif)
+    saldo: float  # negatif kalau akun bersaldo di sisi kebalikannya, mis. retur penjualan
 
 
 @dataclass
@@ -73,248 +65,117 @@ class TutupBukuResult:
     jurnal_prive_no_bukti: str | None = None
 
 
-def _tahun_mulai(tahun: int) -> date:
-    return date(tahun, 1, 1)
-
-
-def _tahun_akhir(tahun: int) -> date:
-    return date(tahun, 12, 31)
-
-
-def _saldo_akun_kategori(
-    db: Session, user_id: str, tahun: int, kategori: KategoriAkun
-) -> list[TutupBukuAkunSaldo]:
-    """
-    Saldo bersih tiap akun dalam satu kategori pada satu tahun fiskal.
-    Saldo dihitung pada sisi saldo normal akun (Aset/Beban -> debit, sisanya -> kredit).
-    """
-    start, end = _tahun_mulai(tahun), _tahun_akhir(tahun)
-    rows = (
-        db.query(
-            Akun.kode_akun,
-            Akun.nama_akun,
-            Akun.saldo_normal,
-            func.coalesce(func.sum(JurnalDetail.debit), 0).label("total_debit"),
-            func.coalesce(func.sum(JurnalDetail.kredit), 0).label("total_kredit"),
-        )
-        .join(JurnalDetail, JurnalDetail.akun_id == Akun.id)
-        .join(JurnalUmum, JurnalUmum.id == JurnalDetail.jurnal_id)
-        .filter(
-            JurnalUmum.created_by_id == user_id,
-            JurnalUmum.tanggal >= start,
-            JurnalUmum.tanggal <= end,
-        )
-        .filter(Akun.is_active.is_(True), Akun.kategori == kategori)
-        .group_by(Akun.kode_akun, Akun.nama_akun, Akun.saldo_normal)
-        .order_by(Akun.kode_akun)
-        .all()
-    )
-    hasil: list[TutupBukuAkunSaldo] = []
-    for row in rows:
-        total_d = float(row.total_debit)
-        total_k = float(row.total_kredit)
-        if row.saldo_normal == SaldoNormal.DEBIT:
-            saldo = total_d - total_k
-        else:
-            saldo = total_k - total_d
-        if round(saldo, 2) == 0:
-            continue
-        hasil.append(
-            TutupBukuAkunSaldo(kode_akun=row.kode_akun, nama_akun=row.nama_akun, saldo=round(saldo, 2))
-        )
-    return hasil
-
-
-def _saldo_akun(db: Session, user_id: str, tahun: int, kode_akun: str) -> float:
-    """
-    Saldo bersih satu akun (pada sisi saldo normalnya) untuk satu tahun fiskal.
-    Dipakai untuk Prive dan modal.
-    """
-    start, end = _tahun_mulai(tahun), _tahun_akhir(tahun)
-    akun = db.query(Akun).filter(Akun.kode_akun == kode_akun).first()
-    if akun is None:
-        return 0.0
-    row = (
-        db.query(
-            func.coalesce(func.sum(JurnalDetail.debit), 0).label("total_debit"),
-            func.coalesce(func.sum(JurnalDetail.kredit), 0).label("total_kredit"),
-        )
-        .join(JurnalUmum, JurnalUmum.id == JurnalDetail.jurnal_id)
-        .filter(
-            JurnalDetail.akun_id == akun.id,
-            JurnalUmum.created_by_id == user_id,
-            JurnalUmum.tanggal >= start,
-            JurnalUmum.tanggal <= end,
-        )
-        .first()
-    )
-    total_d = float(row.total_debit)
-    total_k = float(row.total_kredit)
-    if akun.saldo_normal == SaldoNormal.DEBIT:
-        return round(total_d - total_k, 2)
-    return round(total_k - total_d, 2)
-
-
-def _next_no_bukti(db: Session, prefix: str, tahun: int) -> str:
-    """Buat no. bukti urut (PBK-{tahun}-001, dst.) yang belum dipakai."""
-    for seq in range(1, 10_000):
-        no_bukti = f"{prefix}-{tahun}-{seq:03d}"
-        exists = db.query(JurnalUmum.id).filter(JurnalUmum.no_bukti == no_bukti).first()
-        if not exists:
-            return no_bukti
-    raise JurnalError("Gagal membuat nomor bukti jurnal penutup (habis).")
-
-
 def get_status(db: Session, user_id: str) -> list[TutupBukuStatusRow]:
-    """Status tutup buku per tahun fiskal (dari jurnal yang tercatat)."""
-    tahun_rows = (
-        db.query(func.strftime("%Y", JurnalUmum.tanggal))
-        .filter(JurnalUmum.created_by_id == user_id)
-        .distinct()
-        .all()
-    )
-    tahun_list = sorted(int(r[0]) for r in tahun_rows)
-    tercatat: dict[int, TutupBuku] = {}
-    if user_id:
-        for tb in db.query(TutupBuku).filter(TutupBuku.user_id == user_id).all():
-            tercatat[tb.tahun] = tb
+    tahun_jurnal = extract("year", JurnalUmum.tanggal)
+    daftar_tahun = db.query(tahun_jurnal).filter(JurnalUmum.created_by_id == user_id).distinct().order_by(tahun_jurnal)
+    penutupan = {t.tahun: t for t in db.query(TutupBuku).filter(TutupBuku.user_id == user_id)}
     return [
         TutupBukuStatusRow(
-            tahun=t,
-            is_closed=t in tercatat,
-            laba_bersih=float(tercatat[t].laba_bersih) if t in tercatat else None,
-            tanggal_tutup=tercatat[t].tanggal_tutup if t in tercatat else None,
+            tahun=tahun,
+            is_closed=tahun in penutupan,
+            laba_bersih=float(penutupan[tahun].laba_bersih) if tahun in penutupan else None,
+            tanggal_tutup=penutupan[tahun].tanggal_tutup if tahun in penutupan else None,
         )
-        for t in tahun_list
+        for (tahun,) in daftar_tahun
     ]
 
 
 def review_tutup_buku(db: Session, user_id: str, tahun: int) -> TutupBukuReview:
-    """Ringkasan yang perlu ditutup untuk satu tahun: pendapatan, beban, laba, prive."""
-    pendapatan = _saldo_akun_kategori(db, user_id, tahun, KategoriAkun.PENDAPATAN)
-    beban = _saldo_akun_kategori(db, user_id, tahun, KategoriAkun.BEBAN)
-    prive = _saldo_akun(db, user_id, tahun, KODE_PRIVE)
-
+    """Pendapatan, beban, laba, dan prive satu tahun, sebelum jurnal penutup."""
+    akhir_tahun = date(tahun, 12, 31)
+    saldo = get_neraca_saldo(
+        db, user_id=user_id, tanggal_mulai=date(tahun, 1, 1), tanggal_akhir=akhir_tahun, tanpa_penutup=True
+    )
+    pendapatan = [
+        TutupBukuAkunSaldo(b.kode_akun, b.nama_akun, b.saldo_kredit)
+        for b in saldo.baris
+        if b.kategori == KategoriAkun.PENDAPATAN.value and b.saldo_kredit
+    ]
+    beban = [
+        TutupBukuAkunSaldo(b.kode_akun, b.nama_akun, b.saldo_debit)
+        for b in saldo.baris
+        if b.kategori == KategoriAkun.BEBAN.value and b.saldo_debit
+    ]
     total_pendapatan = round(sum(p.saldo for p in pendapatan), 2)
     total_beban = round(sum(b.saldo for b in beban), 2)
-
     return TutupBukuReview(
         tahun=tahun,
-        tanggal_per=_tahun_akhir(tahun),
+        tanggal_per=akhir_tahun,
         pendapatan=pendapatan,
         beban=beban,
         total_pendapatan=total_pendapatan,
         total_beban=total_beban,
         laba_bersih=round(total_pendapatan - total_beban, 2),
-        prive=prive,
+        prive=sum(b.saldo_debit for b in saldo.baris if b.kode_akun == KODE_PRIVE),
     )
 
 
-def tutup_buku(
-    db: Session,
-    user_id: str,
-    tahun: int,
-    kode_laba_ditahan: str = KODE_LABA_DITAHAN,
-    kode_prive: str = KODE_PRIVE,
-    kode_modal_pemilik: str = KODE_MODAL_PEMILIK,
-) -> TutupBukuResult:
-    """Jalankan penutupan buku untuk satu tahun fiskal (idempotence via unique user+tahun)."""
-    if not user_id:
-        raise JurnalError("User tidak dikenal.")
+def _tolak_kalau_tahun_lama_terbuka(db: Session, user_id: str, tahun: int) -> None:
+    """Setelah satu tahun ditutup, tahun-tahun sebelumnya terkunci dan labanya tidak bisa dipindahkan lagi."""
+    status = get_status(db, user_id)
+    tertutup_terakhir = max((s.tahun for s in status if s.is_closed), default=0)
+    for s in status:
+        if not tertutup_terakhir < s.tahun < tahun:
+            continue
+        review = review_tutup_buku(db, user_id, s.tahun)
+        if review.pendapatan or review.beban:
+            raise JurnalError(f"Tutup buku tahun {s.tahun} lebih dulu, baru tahun {tahun}.")
 
-    sudah = get_tahun_tertutup(db, user_id)
-    if tahun in sudah:
-        raise JurnalError(f"Tahun {tahun} sudah ditutup.")
 
+def _baris_penutup(kode_akun: str, debit_bersih: float) -> JurnalDetailInputDTO:
+    return JurnalDetailInputDTO(kode_akun, debit=max(0.0, debit_bersih), kredit=max(0.0, -debit_bersih))
+
+
+def tutup_buku(db: Session, user_id: str, tahun: int) -> TutupBukuResult:
     review = review_tutup_buku(db, user_id, tahun)
-    if review.total_pendapatan == 0 and review.total_beban == 0:
+    if not review.pendapatan and not review.beban:
         raise JurnalError(
             f"Tidak ada transaksi pendapatan/beban pada tahun {tahun}, "
             "sehingga tutup buku tidak dapat dilakukan."
         )
+    _tolak_kalau_tahun_lama_terbuka(db, user_id, tahun)
 
-    tanggal_tutup = _tahun_akhir(tahun)
-
-    # --- Susun baris Jurnal Penutup: nol-kan Pendapatan (D) & Beban (K) ---
-    detail: list[JurnalDetailInputDTO] = []
-    debit_total = 0.0
-    kredit_total = 0.0
-    for p in review.pendapatan:  # bersaldo normal KREDIT → di-nol-kan pakai debit
-        if p.saldo > 0:
-            detail.append(JurnalDetailInputDTO(p.kode_akun, debit=p.saldo, kredit=0))
-            debit_total += p.saldo
-        elif p.saldo < 0:
-            detail.append(JurnalDetailInputDTO(p.kode_akun, debit=0, kredit=-p.saldo))
-            kredit_total += -p.saldo
-    for b in review.beban:  # bersaldo normal DEBIT → di-nol-kan pakai kredit
-        if b.saldo > 0:
-            detail.append(JurnalDetailInputDTO(b.kode_akun, debit=0, kredit=b.saldo))
-            kredit_total += b.saldo
-        elif b.saldo < 0:
-            detail.append(JurnalDetailInputDTO(b.kode_akun, debit=-b.saldo, kredit=0))
-            debit_total += -b.saldo
-
-    laba_bersih = round(debit_total - kredit_total, 2)
-    if laba_bersih > 0:
-        detail.append(JurnalDetailInputDTO(kode_laba_ditahan, debit=0, kredit=laba_bersih))
-    elif laba_bersih < 0:
-        detail.append(JurnalDetailInputDTO(kode_laba_ditahan, debit=-laba_bersih, kredit=0))
-
-    jurnal_penutup = buat_jurnal(
-        db,
-        no_bukti=_next_no_bukti(db, "PBK", tahun),
-        tanggal=tanggal_tutup,
-        deskripsi=f"Tutup Buku Tahun {tahun}",
-        detail=detail,
-        created_by_id=user_id,
-        jenis=JenisJurnal.PENUTUP,
-    )
-
-    # --- Tutup Prive ke Modal Pemilik (bila ada) ---
-    jurnal_prive_id = None
-    jurnal_prive_no_bukti = None
-    if review.prive > 0:
-        jurnal_prive = buat_jurnal(
+    def catat_penutup(deskripsi: str, detail: list[JurnalDetailInputDTO]) -> JurnalUmum:
+        return tambah_jurnal(
             db,
-            no_bukti=_next_no_bukti(db, "PBK", tahun),
-            tanggal=tanggal_tutup,
-            deskripsi=f"Penutupan Prive Tahun {tahun}",
-            detail=[
-                JurnalDetailInputDTO(kode_modal_pemilik, debit=review.prive, kredit=0),
-                JurnalDetailInputDTO(kode_prive, debit=0, kredit=review.prive),
-            ],
+            no_bukti=next_no_bukti(db, f"PBK-{tahun}", user_id),
+            tanggal=review.tanggal_per,
+            deskripsi=deskripsi,
+            detail=detail,
             created_by_id=user_id,
             jenis=JenisJurnal.PENUTUP,
         )
-        jurnal_prive_id = jurnal_prive.id
-        jurnal_prive_no_bukti = jurnal_prive.no_bukti
 
-    # --- Kunci semua jurnal di tahun tersebut ---
+    detail = [
+        *(_baris_penutup(p.kode_akun, p.saldo) for p in review.pendapatan),
+        *(_baris_penutup(b.kode_akun, -b.saldo) for b in review.beban),
+    ]
+    if review.laba_bersih:
+        detail.append(_baris_penutup(KODE_LABA_DITAHAN, -review.laba_bersih))
+    jurnal_penutup = catat_penutup(f"Tutup Buku Tahun {tahun}", detail)
+
+    jurnal_prive = None
+    if review.prive > 0:
+        jurnal_prive = catat_penutup(
+            f"Penutupan Prive Tahun {tahun}",
+            [_baris_penutup(KODE_MODAL_PEMILIK, review.prive), _baris_penutup(KODE_PRIVE, -review.prive)],
+        )
+
     db.query(JurnalUmum).filter(
         JurnalUmum.created_by_id == user_id,
-        JurnalUmum.tanggal >= _tahun_mulai(tahun),
-        JurnalUmum.tanggal <= tanggal_tutup,
+        JurnalUmum.tanggal >= date(tahun, 1, 1),
+        JurnalUmum.tanggal <= review.tanggal_per,
     ).update({JurnalUmum.is_locked: True}, synchronize_session=False)
 
-    record = TutupBuku(
-        user_id=user_id,
+    hasil = TutupBukuResult(
         tahun=tahun,
-        tanggal_tutup=tanggal_tutup,
-        laba_bersih=laba_bersih,
+        tanggal_tutup=review.tanggal_per,
+        laba_bersih=review.laba_bersih,
         jurnal_penutup_id=jurnal_penutup.id,
         jurnal_penutup_no_bukti=jurnal_penutup.no_bukti,
-        jurnal_prive_id=jurnal_prive_id,
-        jurnal_prive_no_bukti=jurnal_prive_no_bukti,
+        jurnal_prive_id=jurnal_prive.id if jurnal_prive else None,
+        jurnal_prive_no_bukti=jurnal_prive.no_bukti if jurnal_prive else None,
     )
-    db.add(record)
+    db.add(TutupBuku(user_id=user_id, **asdict(hasil)))
     db.commit()
-
-    return TutupBukuResult(
-        tahun=tahun,
-        tanggal_tutup=tanggal_tutup,
-        laba_bersih=laba_bersih,
-        jurnal_penutup_id=jurnal_penutup.id,
-        jurnal_penutup_no_bukti=jurnal_penutup.no_bukti,
-        jurnal_prive_id=jurnal_prive_id,
-        jurnal_prive_no_bukti=jurnal_prive_no_bukti,
-    )
+    return hasil

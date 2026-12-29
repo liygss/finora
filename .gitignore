@@ -1,6 +1,5 @@
 # Environment / secrets
 backend/.env
-electron/credentials.json
 vercel.env
 .vercel/
 
@@ -8,8 +7,6 @@ vercel.env
 backend/venv/
 __pycache__/
 *.py[cod]
-backend/build/
-backend/dist/
 backend/data/
 backend/logs/
 backend/uploads/
@@ -21,17 +18,12 @@ backend/embeddings/
 node_modules/
 frontend/node_modules/
 frontend/dist/
-electron/node_modules/
-electron/release/
 
 # macOS
 .DS_Store
 
 # Logs
 *.log
-
-# Installer aplikasi desktop (disajikan langsung via /downloads)
-downloads/
 
 # Local data / reports (hanya di root proyek — bukan frontend/src/data/)
 /data/

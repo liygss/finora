@@ -1,19 +1,16 @@
-"""
-Ringkasan metrik untuk dashboard: saldo kas & bank, pendapatan/beban bulan
-berjalan, laba/rugi berjalan, dan jumlah transaksi.
-"""
+"""Angka ringkasan dashboard: kas, pendapatan, beban, tren bulanan, dan produk."""
 
-from dataclasses import dataclass, field
-from datetime import date, timedelta
 import re
+from dataclasses import dataclass
+from datetime import date
 
-from sqlalchemy import func
+from sqlalchemy import extract, func
 from sqlalchemy.orm import Session
 
+from app.accounting.format import singkatan_bulan
 from app.accounting.laporan_laba_rugi import get_laporan_laba_rugi
-from app.accounting.neraca_saldo import get_neraca_saldo
-from app.config.settings import settings
-from app.database.models import Akun, JurnalDetail, JurnalUmum, JenisJurnal, KategoriAkun
+from app.accounting.neraca_saldo import NeracaSaldo, get_neraca_saldo
+from app.database.models import Akun, JenisJurnal, JurnalDetail, JurnalUmum, KategoriAkun
 
 KODE_AKUN_KAS = "1-1000"
 KODE_AKUN_BANK = "1-1100"
@@ -22,103 +19,79 @@ KODE_AKUN_BANK = "1-1100"
 @dataclass
 class DashboardSummary:
     tanggal_per: date
-    saldo_kas: float = 0.0
-    saldo_bank: float = 0.0
-    pendapatan_bulan_ini: float = 0.0
-    beban_bulan_ini: float = 0.0
-    laba_rugi_bulan_ini: float = 0.0
-    total_pendapatan_tahun_berjalan: float = 0.0
-    total_beban_tahun_berjalan: float = 0.0
-    laba_rugi_tahun_berjalan: float = 0.0
-    jumlah_transaksi_bulan_ini: int = 0
+    saldo_kas: float
+    saldo_bank: float
+    pendapatan_bulan_ini: float
+    hpp_bulan_ini: float
+    beban_bulan_ini: float  # termasuk HPP
+    total_pendapatan_tahun_berjalan: float
+    total_beban_tahun_berjalan: float
+    jumlah_transaksi_bulan_ini: int
 
     @property
     def total_kas_dan_bank(self) -> float:
         return round(self.saldo_kas + self.saldo_bank, 2)
 
+    @property
+    def laba_rugi_bulan_ini(self) -> float:
+        return round(self.pendapatan_bulan_ini - self.beban_bulan_ini, 2)
 
-def _saldo_akun(neraca_saldo, kode_akun: str) -> float:
-    for baris in neraca_saldo.baris:
-        if baris.kode_akun == kode_akun:
-            return baris.debit if baris.debit > 0 else -baris.kredit
-    return 0.0
+    @property
+    def laba_rugi_tahun_berjalan(self) -> float:
+        return round(self.total_pendapatan_tahun_berjalan - self.total_beban_tahun_berjalan, 2)
+
+    @property
+    def belum_ada_data(self) -> bool:
+        return self.jumlah_transaksi_bulan_ini == 0 and self.total_kas_dan_bank == 0
+
+
+def _saldo_akun(neraca_saldo: NeracaSaldo, kode_akun: str) -> float:
+    return sum(baris.saldo_debit for baris in neraca_saldo.baris if baris.kode_akun == kode_akun)
 
 
 def get_dashboard_summary(
     db: Session,
     tanggal_per: date | None = None,
-    user_id: str | None = None,
+    *,
+    user_id: str,
     tanggal_mulai: date | None = None,
     upload_id: str | None = None,
 ) -> DashboardSummary:
+    """Angka "bulan ini" dihitung sejak `tanggal_mulai` kalau pengguna memilih rentang sendiri."""
     tanggal_per = tanggal_per or date.today()
-    if tanggal_mulai:
-        awal_bulan = tanggal_mulai
-    else:
-        awal_bulan = tanggal_per.replace(day=1)
+    awal_periode = tanggal_mulai or tanggal_per.replace(day=1)
     awal_tahun = tanggal_per.replace(month=1, day=1)
-    akhir_bulan_lalu = awal_bulan - timedelta(days=1)
-    akhir_tahun_lalu = awal_tahun - timedelta(days=1)
+    lingkup = {"user_id": user_id, "upload_id": upload_id}
 
-    neraca_saldo_keseluruhan = get_neraca_saldo(
-        db, tanggal_per, user_id=user_id, upload_id=upload_id,
-    )
+    neraca_saldo = get_neraca_saldo(db, tanggal_per, **lingkup)
+    periode = get_laporan_laba_rugi(db, tanggal_mulai=awal_periode, tanggal_akhir=tanggal_per, **lingkup)
+    tahun_berjalan = get_laporan_laba_rugi(db, tanggal_mulai=awal_tahun, tanggal_akhir=tanggal_per, **lingkup)
 
-    # Kumulatif s/d tanggal_per (sejak awal usaha)
-    laba_rugi_sekarang = get_laporan_laba_rugi(db, tanggal_per, user_id=user_id, upload_id=upload_id)
-    # Kumulatif s/d akhir bulan lalu (supaya tanggal 1 tetap masuk bulan ini)
-    laba_rugi_sebelum_bulan = get_laporan_laba_rugi(db, akhir_bulan_lalu, user_id=user_id, upload_id=upload_id)
-    # Kumulatif s/d akhir tahun lalu (supaya tanggal 1 Jan tetap masuk tahun ini)
-    laba_rugi_sebelum_tahun = get_laporan_laba_rugi(db, akhir_tahun_lalu, user_id=user_id, upload_id=upload_id)
-
-    # Bulan ini = kumulatif s/d sekarang - kumulatif s/d akhir bulan lalu
-    pendapatan_bulan_ini = round(
-        laba_rugi_sekarang.total_pendapatan - laba_rugi_sebelum_bulan.total_pendapatan, 2
+    transaksi = db.query(JurnalUmum).filter(
+        JurnalUmum.created_by_id == user_id,
+        JurnalUmum.jenis != JenisJurnal.PENUTUP,
+        JurnalUmum.tanggal.between(awal_periode, tanggal_per),
     )
-    beban_bulan_ini = round(
-        (laba_rugi_sekarang.total_hpp + laba_rugi_sekarang.total_beban_operasional)
-        - (laba_rugi_sebelum_bulan.total_hpp + laba_rugi_sebelum_bulan.total_beban_operasional),
-        2,
-    )
-
-    # Tahun berjalan = kumulatif s/d sekarang - kumulatif s/d akhir tahun lalu
-    total_pendapatan_tahun = round(
-        laba_rugi_sekarang.total_pendapatan - laba_rugi_sebelum_tahun.total_pendapatan, 2
-    )
-    total_beban_tahun = round(
-        (laba_rugi_sekarang.total_hpp + laba_rugi_sekarang.total_beban_operasional)
-        - (laba_rugi_sebelum_tahun.total_hpp + laba_rugi_sebelum_tahun.total_beban_operasional),
-        2,
-    )
-
-    transaksi_query = (
-        db.query(JurnalUmum)
-        .filter(JurnalUmum.tanggal >= awal_bulan, JurnalUmum.tanggal <= tanggal_per)
-    )
-    if user_id:
-        transaksi_query = transaksi_query.filter(JurnalUmum.created_by_id == user_id)
     if upload_id:
-        transaksi_query = transaksi_query.filter(JurnalUmum.sumber_upload_id == upload_id)
-    jumlah_transaksi_bulan_ini = transaksi_query.count()
+        transaksi = transaksi.filter(JurnalUmum.sumber_upload_id == upload_id)
 
     return DashboardSummary(
         tanggal_per=tanggal_per,
-        saldo_kas=_saldo_akun(neraca_saldo_keseluruhan, KODE_AKUN_KAS),
-        saldo_bank=_saldo_akun(neraca_saldo_keseluruhan, KODE_AKUN_BANK),
-        pendapatan_bulan_ini=pendapatan_bulan_ini,
-        beban_bulan_ini=beban_bulan_ini,
-        laba_rugi_bulan_ini=round(pendapatan_bulan_ini - beban_bulan_ini, 2),
-        total_pendapatan_tahun_berjalan=total_pendapatan_tahun,
-        total_beban_tahun_berjalan=total_beban_tahun,
-        laba_rugi_tahun_berjalan=round(total_pendapatan_tahun - total_beban_tahun, 2),
-        jumlah_transaksi_bulan_ini=jumlah_transaksi_bulan_ini,
+        saldo_kas=_saldo_akun(neraca_saldo, KODE_AKUN_KAS),
+        saldo_bank=_saldo_akun(neraca_saldo, KODE_AKUN_BANK),
+        pendapatan_bulan_ini=periode.total_pendapatan,
+        hpp_bulan_ini=periode.total_hpp,
+        beban_bulan_ini=round(periode.total_hpp + periode.total_beban_operasional, 2),
+        total_pendapatan_tahun_berjalan=tahun_berjalan.total_pendapatan,
+        total_beban_tahun_berjalan=round(tahun_berjalan.total_hpp + tahun_berjalan.total_beban_operasional, 2),
+        jumlah_transaksi_bulan_ini=transaksi.count(),
     )
 
 
 @dataclass
 class BarisPendapatanBebanBulanan:
     bulan: str  # format YYYY-MM
-    label: str  # nama bulan pendek (mis. "Apr")
+    label: str  # singkatan nama bulan, mis. "Agu"
     pendapatan: float = 0.0
     beban: float = 0.0
 
@@ -127,104 +100,62 @@ class BarisPendapatanBebanBulanan:
         return round(self.pendapatan - self.beban, 2)
 
 
-def _geser_bulan(bulan: date, delta: int) -> date:
-    """Geser `delta` bulan dari tanggal yang dijamin di tanggal 1 (dua arah)."""
-    total = bulan.year * 12 + (bulan.month - 1) + delta
+def geser_bulan(awal_bulan: date, jumlah: int) -> date:
+    total = awal_bulan.year * 12 + (awal_bulan.month - 1) + jumlah
     return date(total // 12, total % 12 + 1, 1)
 
 
 def get_pendapatan_beban_bulanan(
     db: Session,
     tanggal_per: date | None = None,
-    user_id: str | None = None,
+    *,
+    user_id: str,
     jumlah_bulan: int = 6,
     tanggal_mulai: date | None = None,
     upload_id: str | None = None,
 ) -> list[BarisPendapatanBebanBulanan]:
     """
-    Pendapatan & beban per bulan untuk N bulan terakhir (default 6) sampai bulan
-    tanggal_per, supaya chart "Pendapatan vs Beban" di dashboard menampilkan
-    tren dan kedua serinya terlihat jelas. Saat tanggal_mulai diberikan (custom
-    date range), bar chart hanya menampilkan bulan-bulan di dalam rentang tsb —
-    bukan lagi 6 bulan terakhir.
-
-    Konsisten dengan neraca saldo: pendapatan = saldo kredit akun PENDAPATAN,
-    beban = saldo debit akun BEBAN (net dari debit/kredit per akun).
+    Pendapatan dan beban per bulan, termasuk bulan yang kosong. Tanpa `tanggal_mulai`
+    isinya `jumlah_bulan` terakhir sampai bulan `tanggal_per`.
     """
     tanggal_per = tanggal_per or date.today()
     bulan_terakhir = tanggal_per.replace(day=1)
-    if tanggal_mulai:
-        bulan_awal = tanggal_mulai.replace(day=1)
-    else:
-        bulan_awal = _geser_bulan(bulan_terakhir, -(jumlah_bulan - 1))
+    tanggal_awal = tanggal_mulai or geser_bulan(bulan_terakhir, 1 - jumlah_bulan)
 
-    # date_trunc hanya ada di PostgreSQL; SQLite pakai strftime.
-    if settings.is_sqlite:
-        bulan_expr = func.strftime("%Y-%m-01", JurnalUmum.tanggal).label("bulan")
-    else:
-        bulan_expr = func.date_trunc("month", JurnalUmum.tanggal).label("bulan")
-
+    tahun = extract("year", JurnalUmum.tanggal)
+    bulan = extract("month", JurnalUmum.tanggal)
     query = (
-        db.query(
-            bulan_expr,
-            Akun.kategori,
-            func.coalesce(func.sum(JurnalDetail.debit), 0).label("total_debit"),
-            func.coalesce(func.sum(JurnalDetail.kredit), 0).label("total_kredit"),
-        )
+        db.query(tahun, bulan, Akun.kategori, func.sum(JurnalDetail.kredit - JurnalDetail.debit))
         .join(JurnalDetail, JurnalDetail.akun_id == Akun.id)
         .join(JurnalUmum, JurnalUmum.id == JurnalDetail.jurnal_id)
-        .filter(Akun.is_active.is_(True))
         .filter(
+            Akun.is_active.is_(True),
             Akun.kategori.in_([KategoriAkun.PENDAPATAN, KategoriAkun.BEBAN]),
-            JurnalUmum.tanggal <= tanggal_per,
+            JurnalUmum.created_by_id == user_id,
+            JurnalUmum.jenis != JenisJurnal.PENUTUP,
+            JurnalUmum.tanggal.between(tanggal_awal, tanggal_per),
         )
     )
-    if tanggal_mulai:
-        query = query.filter(JurnalUmum.tanggal >= tanggal_mulai)
-    else:
-        query = query.filter(JurnalUmum.tanggal >= bulan_awal)
-    if user_id:
-        query = query.filter(JurnalUmum.created_by_id == user_id)
     if upload_id:
         query = query.filter(JurnalUmum.sumber_upload_id == upload_id)
-    rows = query.group_by("bulan", Akun.kategori).all()
+    saldo_kredit = {
+        (tahun_, bulan_, kategori): float(saldo)
+        for tahun_, bulan_, kategori, saldo in query.group_by(tahun, bulan, Akun.kategori)
+    }
 
-    per_bulan: dict[date, BarisPendapatanBebanBulanan] = {}
-    for r in rows:
-        # SQLite: strftime → string "YYYY-MM-01"; PostgreSQL: date_trunc → datetime
-        raw = r.bulan
-        if isinstance(raw, str):
-            bulan = date.fromisoformat(raw)
-        elif hasattr(raw, "date"):
-            bulan = raw.date()
-        else:
-            bulan = raw
-        baris = per_bulan.setdefault(
-            bulan,
+    hasil = []
+    awal_bulan = tanggal_awal.replace(day=1)
+    while awal_bulan <= bulan_terakhir:
+        kunci = (awal_bulan.year, awal_bulan.month)
+        hasil.append(
             BarisPendapatanBebanBulanan(
-                bulan=bulan.strftime("%Y-%m"),
-                label=bulan.strftime("%b"),
-            ),
-        )
-        if r.kategori == KategoriAkun.PENDAPATAN:
-            baris.pendapatan = round(float(r.total_kredit) - float(r.total_debit), 2)
-        elif r.kategori == KategoriAkun.BEBAN:
-            baris.beban = round(float(r.total_debit) - float(r.total_kredit), 2)
-
-    # Isi bulan kosong dengan nol supaya chart selalu menampilkan semua bulan
-    hasil: list[BarisPendapatanBebanBulanan] = []
-    cursor = bulan_awal
-    while cursor <= bulan_terakhir:
-        if cursor in per_bulan:
-            hasil.append(per_bulan[cursor])
-        else:
-            hasil.append(
-                BarisPendapatanBebanBulanan(
-                    bulan=cursor.strftime("%Y-%m"),
-                    label=cursor.strftime("%b"),
-                )
+                bulan=f"{awal_bulan:%Y-%m}",
+                label=singkatan_bulan(awal_bulan),
+                pendapatan=round(saldo_kredit.get((*kunci, KategoriAkun.PENDAPATAN), 0.0), 2),
+                beban=round(0.0 - saldo_kredit.get((*kunci, KategoriAkun.BEBAN), 0.0), 2),
             )
-        cursor = _geser_bulan(cursor, 1)
+        )
+        awal_bulan = geser_bulan(awal_bulan, 1)
     return hasil
 
 
@@ -257,7 +188,8 @@ def _normalisasi_produk(deskripsi: str) -> str:
 def get_statistik_produk(
     db: Session,
     tanggal_per: date | None = None,
-    user_id: str | None = None,
+    *,
+    user_id: str,
     limit: int = 10,
     upload_id: str | None = None,
 ) -> list[StatistikProduk]:
@@ -278,10 +210,12 @@ def get_statistik_produk(
             func.coalesce(func.sum(JurnalDetail.debit), 0).label("amt"),
         )
         .join(JurnalDetail, JurnalDetail.jurnal_id == JurnalUmum.id)
-        .filter(JurnalUmum.jenis == JenisJurnal.UMUM, JurnalUmum.tanggal <= tanggal_per)
+        .filter(
+            JurnalUmum.created_by_id == user_id,
+            JurnalUmum.jenis == JenisJurnal.UMUM,
+            JurnalUmum.tanggal <= tanggal_per,
+        )
     )
-    if user_id:
-        sub = sub.filter(JurnalUmum.created_by_id == user_id)
     if upload_id:
         sub = sub.filter(JurnalUmum.sumber_upload_id == upload_id)
     rows = sub.group_by(JurnalUmum.id).all()

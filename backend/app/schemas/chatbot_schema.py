@@ -1,10 +1,11 @@
 """Schema untuk endpoint chatbot (RAG)."""
 
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict
 
 from app.database.models import ChatRole
+from app.schemas.transaction_schema import JurnalDetailInput
 
 
 class ChatRequest(BaseModel):
@@ -28,6 +29,7 @@ class ChatResponse(BaseModel):
     has_financial_data: bool = False  # True jika jawaban menggunakan data keuangan user
     corrected_message: str | None = None
 
+
 class TaxConsultRequest(BaseModel):
     session_id: str | None = None
     wp_orang_pribadi: bool = True
@@ -40,6 +42,7 @@ class TaxConsultRequest(BaseModel):
     pertanyaan: str | None = None
     page: str | None = "Kalkulator Pajak"
 
+
 class TaxConsultResponse(BaseModel):
     session_id: str
     answer: str
@@ -48,10 +51,12 @@ class TaxConsultResponse(BaseModel):
     sources: list[RetrievedSource] = []
     corrected_message: str | None = None
 
+
 class TaxChatRequest(BaseModel):
     session_id: str | None = None
     message: str
     page: str | None = "Kalkulator Pajak"
+
 
 class TaxChatResponse(BaseModel):
     session_id: str
@@ -59,6 +64,7 @@ class TaxChatResponse(BaseModel):
     calculation: dict | None = None
     sources: list[RetrievedSource] = []
     corrected_message: str | None = None
+
 
 class ChatMessageResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -69,13 +75,26 @@ class ChatMessageResponse(BaseModel):
     created_at: datetime
 
 
-# ---------------------------------------------------------------------------
-# Dataset (kumpulan transaksi/jurnal)
-# ---------------------------------------------------------------------------
+class ParseTransactionRequest(BaseModel):
+    message: str
+
+
+class ParsedJournalLine(BaseModel):
+    kode_akun: str
+    nama_akun: str
+    debit: float = 0
+    kredit: float = 0
+    keterangan: str | None = None
+
+
 class DatasetItem(BaseModel):
     deskripsi: str
     tanggal: str
-    detail: list[dict]
+    detail: list[ParsedJournalLine]
+
+
+class ParseTransactionResponse(DatasetItem):
+    raw_response: str | None = None
 
 
 class ParseDatasetRequest(BaseModel):
@@ -87,8 +106,14 @@ class ParseDatasetResponse(BaseModel):
     raw_response: str | None = None
 
 
+class CreateJournalRequest(BaseModel):
+    deskripsi: str
+    tanggal: date
+    detail: list[JurnalDetailInput]
+
+
 class CreateDatasetRequest(BaseModel):
-    items: list[DatasetItem]
+    items: list[CreateJournalRequest]
 
 
 class JournalCreated(BaseModel):
@@ -124,9 +149,6 @@ class FollowUpSuggestion(BaseModel):
     icon: str | None = None  # nama icon lucide
 
 
-# ---------------------------------------------------------------------------
-# Update transaksi (edit sebelum konfirmasi)
-# ---------------------------------------------------------------------------
 class UpdateTransactionRequest(BaseModel):
     current_transaction: dict  # {deskripsi, tanggal, detail: [{kode_akun, nama_akun, debit, kredit, keterangan}]}
     update_command: str        # perintah perubahan dari user, misal "ubah nominal jadi 75000"

@@ -22,13 +22,13 @@ def _seed_laba_rugi(db, user_id, debit_lebih=0.0):
         SaldoNormal,
     )
 
-    kas = Akun(kode_akun="1-1000", nama_akun="Kas", kategori=KategoriAkun.ASET,
+    kas = Akun(user_id=user_id, kode_akun="1-1000", nama_akun="Kas", kategori=KategoriAkun.ASET,
                saldo_normal=SaldoNormal.DEBIT, is_active=True)
-    pend = Akun(kode_akun="4-1000", nama_akun="Pendapatan Usaha", kategori=KategoriAkun.PENDAPATAN,
+    pend = Akun(user_id=user_id, kode_akun="4-1000", nama_akun="Pendapatan Usaha", kategori=KategoriAkun.PENDAPATAN,
                 saldo_normal=SaldoNormal.KREDIT, is_active=True)
-    beban1 = Akun(kode_akun="5-1100", nama_akun="Beban Pembelian", kategori=KategoriAkun.BEBAN,
+    beban1 = Akun(user_id=user_id, kode_akun="5-1100", nama_akun="Beban Pembelian", kategori=KategoriAkun.BEBAN,
                   saldo_normal=SaldoNormal.DEBIT, is_active=True)
-    beban2 = Akun(kode_akun="5-2100", nama_akun="Beban Gaji", kategori=KategoriAkun.BEBAN,
+    beban2 = Akun(user_id=user_id, kode_akun="5-2100", nama_akun="Beban Gaji", kategori=KategoriAkun.BEBAN,
                   saldo_normal=SaldoNormal.DEBIT, is_active=True)
     db.add_all([kas, pend, beban1, beban2])
     db.commit()
@@ -130,13 +130,13 @@ class TestAlerts:
             SaldoNormal,
         )
 
-        kas = Akun(kode_akun="1-1000", nama_akun="Kas", kategori=KategoriAkun.ASET,
+        kas = Akun(user_id=user_id, kode_akun="1-1000", nama_akun="Kas", kategori=KategoriAkun.ASET,
                    saldo_normal=SaldoNormal.DEBIT, is_active=True)
-        beban1 = Akun(kode_akun="5-1100", nama_akun="Beban Pembelian", kategori=KategoriAkun.BEBAN,
+        beban1 = Akun(user_id=user_id, kode_akun="5-1100", nama_akun="Beban Pembelian", kategori=KategoriAkun.BEBAN,
                       saldo_normal=SaldoNormal.DEBIT, is_active=True)
-        beban2 = Akun(kode_akun="5-2100", nama_akun="Beban Gaji", kategori=KategoriAkun.BEBAN,
+        beban2 = Akun(user_id=user_id, kode_akun="5-2100", nama_akun="Beban Gaji", kategori=KategoriAkun.BEBAN,
                       saldo_normal=SaldoNormal.DEBIT, is_active=True)
-        pend = Akun(kode_akun="4-1000", nama_akun="Pendapatan Usaha", kategori=KategoriAkun.PENDAPATAN,
+        pend = Akun(user_id=user_id, kode_akun="4-1000", nama_akun="Pendapatan Usaha", kategori=KategoriAkun.PENDAPATAN,
                     saldo_normal=SaldoNormal.KREDIT, is_active=True)
         db.add_all([kas, beban1, beban2, pend])
         db.commit()
@@ -181,11 +181,11 @@ class TestAlerts:
             SaldoNormal,
         )
 
-        kas = Akun(kode_akun="1-1000", nama_akun="Kas", kategori=KategoriAkun.ASET,
+        kas = Akun(user_id=user_id, kode_akun="1-1000", nama_akun="Kas", kategori=KategoriAkun.ASET,
                    saldo_normal=SaldoNormal.DEBIT, is_active=True)
-        pend = Akun(kode_akun="4-1000", nama_akun="Pendapatan Usaha", kategori=KategoriAkun.PENDAPATAN,
+        pend = Akun(user_id=user_id, kode_akun="4-1000", nama_akun="Pendapatan Usaha", kategori=KategoriAkun.PENDAPATAN,
                     saldo_normal=SaldoNormal.KREDIT, is_active=True)
-        beban_gaji = Akun(kode_akun="5-2100", nama_akun="Beban Gaji", kategori=KategoriAkun.BEBAN,
+        beban_gaji = Akun(user_id=user_id, kode_akun="5-2100", nama_akun="Beban Gaji", kategori=KategoriAkun.BEBAN,
                           saldo_normal=SaldoNormal.DEBIT, is_active=True)
         db.add_all([kas, pend, beban_gaji])
         db.commit()
@@ -268,7 +268,7 @@ class TestPiutangUtang:
         ]
         akun = {}
         for kode, nama, kat, sn in specs:
-            a = Akun(kode_akun=kode, nama_akun=nama, kategori=kat, saldo_normal=sn, is_active=True)
+            a = Akun(user_id=_get_user_id(db), kode_akun=kode, nama_akun=nama, kategori=kat, saldo_normal=sn, is_active=True)
             db.add(a)
             akun[kode] = a
         db.commit()
@@ -334,6 +334,7 @@ class TestDashboardOverview:
 
         user_id = _get_user_id(db)
         kas = Akun(
+            user_id=user_id,
             kode_akun="1-1000",
             nama_akun="Kas",
             kategori=KategoriAkun.ASET,
@@ -341,6 +342,7 @@ class TestDashboardOverview:
             is_active=True,
         )
         pendapatan = Akun(
+            user_id=user_id,
             kode_akun="4-1000",
             nama_akun="Pendapatan Usaha",
             kategori=KategoriAkun.PENDAPATAN,
@@ -480,9 +482,9 @@ def _seed_produk(db, user_id):
     kas = db.query(Akun).filter_by(kode_akun="1-1000").first()
     pend = db.query(Akun).filter_by(kode_akun="4-1000").first()
     if kas is None or pend is None:
-        kas = Akun(kode_akun="1-1000", nama_akun="Kas", kategori=KategoriAkun.ASET,
+        kas = Akun(user_id=user_id, kode_akun="1-1000", nama_akun="Kas", kategori=KategoriAkun.ASET,
                    saldo_normal=SaldoNormal.DEBIT, is_active=True)
-        pend = Akun(kode_akun="4-1000", nama_akun="Pendapatan Usaha", kategori=KategoriAkun.PENDAPATAN,
+        pend = Akun(user_id=user_id, kode_akun="4-1000", nama_akun="Pendapatan Usaha", kategori=KategoriAkun.PENDAPATAN,
                     saldo_normal=SaldoNormal.KREDIT, is_active=True)
         db.add_all([kas, pend])
         db.commit()
@@ -554,7 +556,6 @@ class TestProduk:
         assert nilai == sorted(nilai, reverse=True)
 
     def test_produk_isolated_per_user(self, auth_client, db):
-        from datetime import timedelta
         from app.database.models import RoleUser, User
 
         _seed_produk(db, _get_user_id(db))

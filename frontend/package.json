@@ -1,7 +1,7 @@
 {
   "name": "finora-frontend",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,11 +10,12 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/dm-sans": "^6.0.0",
+    "@fontsource-variable/syne": "^6.0.0",
+    "@fontsource/space-mono": "^6.0.0",
     "axios": "^1.18.1",
     "lucide-react": "^1.26.0",
-    "motion": "^13.0.0",
     "react": "^19.2.7",
-    "react-datepicker": "^9.1.0",
     "react-dom": "^19.2.7",
     "react-hot-toast": "^2.6.0",
     "react-router-dom": "^7.18.1",

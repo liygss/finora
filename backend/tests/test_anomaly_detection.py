@@ -23,8 +23,9 @@ def _buat_user(db):
     return user
 
 
-def _buat_akun(db, kode, nama, kategori=KategoriAkun.ASET, saldo=SaldoNormal.DEBIT, aktif=True):
+def _buat_akun(db, user, kode, nama, kategori=KategoriAkun.ASET, saldo=SaldoNormal.DEBIT, aktif=True):
     akun = Akun(
+        user_id=user.id,
         kode_akun=kode,
         nama_akun=nama,
         kategori=kategori,
@@ -57,9 +58,9 @@ def _buat_jurnal(db, user, no_bukti, tanggal, deskripsi, akun_debit, akun_kredit
 
 def test_detect_jurnal_tidak_balance(db):
     user = _buat_user(db)
-    kas = _buat_akun(db, "1-1000", "Kas")
+    kas = _buat_akun(db, user, "1-1000", "Kas")
     pendapatan = _buat_akun(
-        db, "4-1000", "Pendapatan", KategoriAkun.PENDAPATAN, SaldoNormal.KREDIT
+        db, user, "4-1000", "Pendapatan", KategoriAkun.PENDAPATAN, SaldoNormal.KREDIT
     )
     jurnal = JurnalUmum(
         no_bukti="BUKTI-1",
@@ -82,9 +83,9 @@ def test_detect_jurnal_tidak_balance(db):
 
 def test_detect_transaksi_duplikat(db):
     user = _buat_user(db)
-    kas = _buat_akun(db, "1-1000", "Kas")
+    kas = _buat_akun(db, user, "1-1000", "Kas")
     pendapatan = _buat_akun(
-        db, "4-1000", "Pendapatan", KategoriAkun.PENDAPATAN, SaldoNormal.KREDIT
+        db, user, "4-1000", "Pendapatan", KategoriAkun.PENDAPATAN, SaldoNormal.KREDIT
     )
     tanggal = date.today() - timedelta(days=1)
     _buat_jurnal(db, user, "BUKTI-1", tanggal, "Jual kopi", kas, pendapatan, 50_000)
@@ -97,9 +98,9 @@ def test_detect_transaksi_duplikat(db):
 
 def test_detect_nominal_outlier(db):
     user = _buat_user(db)
-    kas = _buat_akun(db, "1-1000", "Kas")
+    kas = _buat_akun(db, user, "1-1000", "Kas")
     pendapatan = _buat_akun(
-        db, "4-1000", "Pendapatan", KategoriAkun.PENDAPATAN, SaldoNormal.KREDIT
+        db, user, "4-1000", "Pendapatan", KategoriAkun.PENDAPATAN, SaldoNormal.KREDIT
     )
     hari = date.today()
     for index, nominal in enumerate([100_000, 110_000, 90_000, 105_000, 9_000_000], start=1):
@@ -115,7 +116,7 @@ def test_detect_nominal_outlier(db):
 
 def test_detect_tanggal_akun_dan_baris_invalid(db):
     user = _buat_user(db)
-    akun_nonaktif = _buat_akun(db, "1-1999", "Kas Lama", aktif=False)
+    akun_nonaktif = _buat_akun(db, user, "1-1999", "Kas Lama", aktif=False)
     jurnal = JurnalUmum(
         no_bukti="BUKTI-1",
         tanggal=date.today() + timedelta(days=3),
@@ -160,9 +161,9 @@ def test_ask_chat_anomali_menggunakan_hasil_pemeriksaan(auth_client, db, monkeyp
     monkeypatch.setattr("app.rag.rag_pipeline.chat_completion", fake_llm)
 
     user = db.query(User).filter(User.email == "test@example.com").first()
-    kas = _buat_akun(db, "1-1000", "Kas")
+    kas = _buat_akun(db, user, "1-1000", "Kas")
     pendapatan = _buat_akun(
-        db, "4-1000", "Pendapatan", KategoriAkun.PENDAPATAN, SaldoNormal.KREDIT
+        db, user, "4-1000", "Pendapatan", KategoriAkun.PENDAPATAN, SaldoNormal.KREDIT
     )
     jurnal = JurnalUmum(
         no_bukti="BUKTI-ANOMALI",
