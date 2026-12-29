@@ -22,7 +22,7 @@ Berdasarkan sifatnya, jenis pajak penghasilan terbagi menjadi dua, yaitu sebagai
 
 1.Pajak Penghasilan Badan Final (PPh Final)
 
-Pajak Penghasilan atau PPh Final adalah pajak penghasilan yang dikenakan atas penghasilan yang diterima atau diperoleh WP Badan berdasarkan Peraturan Pemerintah (PP) No. 23 Tahun 2018 Pajak Penghasilan dari Usaha yang Diterima atau Diperoleh Wajib Pajak yang Memiliki Peredaran Bruto tertentu. Beleid ini telah dicabut dengan PP No. 55 Tahun 2022 tentang Penyesuaian Pengaturan di Bidang Pajak Penghasilan.
+Pajak Penghasilan atau PPh Final adalah pajak penghasilan yang dikenakan atas penghasilan yang diterima atau diperoleh WP Badan berdasarkan Peraturan Pemerintah (PP) No. 23 Tahun 2018 Pajak Penghasilan dari Usaha yang Diterima atau Diperoleh Wajib Pajak yang Memiliki Peredaran Bruto tertentu. Beleid ini telah dicabut dengan PP No. 55 Tahun 2022 tentang Penyesuaian Pengaturan di Bidang Pajak Penghasilan, yang diubah dengan PP No. 20 Tahun 2026 mulai 22 April 2026.
 
 Sifat penghasilan final yaitu:
 

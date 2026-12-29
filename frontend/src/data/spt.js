@@ -7,7 +7,7 @@ export const labelJenis = (nilai) => JENIS_SPT.find((j) => j.nilai === nilai)?.l
 export const STATUS_KAWIN = [
   { nilai: 'TK', label: 'Tidak kawin' },
   { nilai: 'KK', label: 'Kawin, pajak digabung' },
-  { nilai: 'HB', label: 'Hidup berpisah' },
+  { nilai: 'HB', label: 'Hidup berpisah (putusan hakim)' },
   { nilai: 'PH', label: 'Kawin, pisah harta' },
   { nilai: 'MT', label: 'Kawin, istri lapor sendiri' },
 ]
@@ -21,8 +21,9 @@ export const BAGIAN_SPT = [
   { nilai: 'hasil', label: 'Hasil' },
 ]
 
-export function barisHasil(jenis) {
+export function barisHasil(jenis, hasil) {
   const usaha = jenis === '1770'
+  const gabungan = hasil.penghasilan_neto_pasangan > 0
   return [
     ...(usaha ? [['Penghasilan bersih dari usaha', 'angka_1']] : []),
     ['Penghasilan bersih dari pekerjaan', 'angka_2'],
@@ -31,9 +32,11 @@ export function barisHasil(jenis) {
     ['Jumlah penghasilan bersih', 'angka_5', true],
     ['Zakat atau sumbangan keagamaan', 'angka_6'],
     ...(usaha ? [['Kompensasi kerugian', 'angka_8']] : []),
+    ...(gabungan ? [['Penghasilan bersih pasangan', 'penghasilan_neto_pasangan']] : []),
     ['Penghasilan tidak kena pajak (PTKP)', 'angka_10'],
-    ['Penghasilan kena pajak', 'angka_11', true],
-    ['PPh terutang, tarif Pasal 17', 'angka_12'],
+    [gabungan ? 'Penghasilan kena pajak suami dan istri' : 'Penghasilan kena pajak', 'angka_11', true],
+    ...(gabungan ? [['PPh suami dan istri, tarif Pasal 17', 'pph_gabungan']] : []),
+    [gabungan ? 'Bagian PPh Anda' : 'PPh terutang, tarif Pasal 17', 'angka_12'],
     ['Pengembalian PPh Pasal 24', 'pengembalian_pph_24'],
     ['Jumlah PPh terutang', 'jumlah_pph_terutang', true],
     ['Sudah dipotong pihak lain dan PPh Pasal 24', 'angka_15'],
@@ -48,7 +51,7 @@ export function sptKosong(jenis = '1770') {
   return {
     identitas: {
       npwp: '', nama: '', jenis_usaha: '', pekerjaan_utama: '', klu: '', no_telepon: '', no_faks: '', status_kawin: 'TK',
-      npwp_pasangan: '', alamat: '', kelurahan_kecamatan: '', pembetulan_ke: 0, tahun_pajak: new Date().getFullYear() - 1, jenis_form: jenis,
+      npwp_pasangan: '', istri_digabung: false, neto_pasangan: 0, alamat: '', kelurahan_kecamatan: '', pembetulan_ke: 0, tahun_pajak: new Date().getFullYear() - 1, jenis_form: jenis,
     },
     penghasilan: {
       metode: 'pembukuan',
@@ -96,9 +99,10 @@ export function untukServer(spt) {
 }
 
 export function dariServer(data) {
-  const { penghasilan } = data
+  const { identitas, penghasilan } = data
   return {
     ...data,
+    identitas: { ...sptKosong().identitas, ...identitas },
     penghasilan: {
       ...penghasilan,
       usaha: {

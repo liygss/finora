@@ -22,7 +22,7 @@ PT Perorangan Maju memiliki omzet 2025 Rp1,5 miliar dan menjual makanan. Tidak m
 
 
 
-Koperasi Sejahtera baru menggunakan skema pada 2026 dan beromzet Rp2 miliar. Kesimpulan: dapat menggunakan 0,5% jika memenuhi syarat, tetapi sistem wajib menyimpan tahun pertama penggunaan karena koperasi memiliki batas jangka waktu 4 tahun pajak.
+Koperasi Sejahtera terdaftar 16 Juni 2023 dan beromzet Rp2 miliar. Kesimpulan: bisa memakai 0,5% sampai tahun pajak 2029 karena terdaftar sebelum PP 20/2026 berlaku (Pasal II angka 1 huruf b). Kalau koperasinya baru terdaftar 2 Mei 2028, masanya 4 tahun pajak: 2028 sampai 2031 (Pasal 57 ayat (2) huruf f).
 
 
 
@@ -38,7 +38,7 @@ Andi memberi jasa konsultasi manajemen secara independen dengan omzet Rp700 juta
 
 
 
-CV Sentosa telah memakai PPh Final berdasarkan PP 55 Tahun 2022 sebelum PP 20 Tahun 2026. Kesimpulan: jangan langsung menolak atau menerima. Periksa tanggal mulai terdaftar, tahun pertama penggunaan, dan sisa jangka waktu transisi. CV tidak memperoleh akses baru setelah perubahan, tetapi hak lama dapat berlanjut sampai batas transisinya.
+CV Sentosa terdaftar 20 Juni 2023 dan omzet 2025-nya Rp2 miliar. Kesimpulan: bisa memakai 0,5% untuk tahun pajak 2023 sampai 2026 (4 tahun pajak), lalu PPh Badan tarif umum mulai 2027. CV yang terdaftar 2022 sudah habis di 2025. CV yang terdaftar sejak 22 April 2026 tidak bisa sama sekali. Untuk PT biasa jangka waktunya 3 tahun pajak.
 
 
 
@@ -47,6 +47,30 @@ CV Sentosa telah memakai PPh Final berdasarkan PP 55 Tahun 2022 sebelum PP 20 Ta
 
 
 Budi memiliki toko dan juga menyewakan ruko. Penjualan barang yang memenuhi syarat dapat dikenai 0,5%, sedangkan sewa ruko dikenai PPh Final sewa tanah/bangunan 10% dari jumlah bruto. Kedua jenis penghasilan harus dipisahkan dalam pencatatan.
+
+
+
+\## Kasus G - pekerjaan bebas dan usaha sekaligus
+
+
+
+Eka agen asuransi dengan omzet jasa Rp3,5 miliar dan punya katering beromzet Rp1,5 miliar di 2026. Kesimpulan: jasa agen asuransi memakai tarif umum. Untuk tahun pajak 2026 kateringnya masih bisa 0,5%. Mulai tahun pajak 2027 tidak bisa, karena omzet gabungan Rp5 miliar lewat Rp4,8 miliar (Pasal 57 ayat (2) huruf e).
+
+
+
+\## Kasus H - PT perorangan milik konsultan
+
+
+
+Citra konsultan pajak dan mendirikan PT perorangan yang juga menjual jasa konsultasi pajak. Kesimpulan: PT perorangannya bisa memakai 0,5% sampai tahun pajak 2026 saja. Mulai 2027 memakai tarif umum (Pasal 57 ayat (2) huruf b dan Pasal II angka 1 huruf f).
+
+
+
+\## Kasus I - suami istri lapor sendiri
+
+
+
+Yanti dan suaminya lapor pajak sendiri-sendiri. Omzet toko Yanti di 2026 Rp2 miliar dan usaha suaminya Rp3,5 miliar. Kesimpulan: untuk tahun pajak 2027 omzet keduanya digabung menjadi Rp5,5 miliar, jadi keduanya tidak bisa lagi memakai 0,5% (Pasal 58 ayat (2)).
 
 
 

@@ -35,17 +35,18 @@ function Pesan({ pesan, sibuk, onSimpan, onTolak, onSimpanBanyak, onLanjut }) {
     )
   }
   const { pph, ppn } = pesan.taxResult || {}
+  const pphTerhitung = pph?.kelayakan === 'bisa'
   return (
     <div className="space-y-2.5">
       {pesan.content && renderMarkdown(pesan.content)}
       {pesan.transaction && <UsulanJurnal transaksi={pesan.transaction} sibuk={sibuk} onSimpan={onSimpan} onTolak={onTolak} />}
       {pesan.dataset && <UsulanBanyakJurnal dataset={pesan.dataset} sibuk={sibuk} onSimpan={onSimpanBanyak} />}
       {pesan.summary?.baris && <RingkasanAngka judul={pesan.summary.judul} baris={pesan.summary.baris} />}
-      {(pph || ppn) && (
+      {(pphTerhitung || ppn) && (
         <RingkasanAngka
           judul="Hasil hitungan pajak"
           baris={[
-            ...(pph ? [{ label: 'Omzet kena pajak', nilai: pph.omzet_kena_pajak }, { label: 'PPh Final terutang', nilai: pph.pph_final_terutang }] : []),
+            ...(pphTerhitung ? [{ label: 'Omzet kena pajak', nilai: pph.omzet_kena_pajak }, { label: 'PPh Final terutang', nilai: pph.pph_final_terutang }] : []),
             ...(ppn ? [{ label: 'PPN', nilai: ppn.ppn }] : []),
           ]}
         />

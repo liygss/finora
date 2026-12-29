@@ -2,65 +2,73 @@
 
 ## Pengertian Tarif PPh Final 0,5%
 
-Tarif PPh Final UMKM adalah tarif pajak sebesar **0,5%** yang dikenakan atas dasar pengenaan pajak sesuai ketentuan perpajakan.
-
-Tarif ini digunakan untuk memberikan kemudahan bagi pelaku usaha kecil dalam memenuhi kewajiban perpajakan.
+PPh Final UMKM memakai tarif **0,5%** dari omzet (peredaran bruto), bukan dari laba. Tarif ini hanya boleh dipakai wajib pajak yang memenuhi syarat.
 
 ## Dasar Hukum
 
-Ketentuan mengenai tarif PPh Final UMKM diatur dalam:
+- UU Nomor 7 Tahun 2021 (UU HPP), Pasal 7 ayat (2a) UU PPh: batas omzet Rp500 juta yang tidak kena pajak untuk orang pribadi.
+- PP Nomor 55 Tahun 2022, Pasal 56 sampai 63.
+- PP Nomor 20 Tahun 2026, berlaku sejak 22 April 2026, mengubah PP 55/2022.
+- PMK Nomor 164 Tahun 2023 tentang tata caranya, tetap berlaku sepanjang tidak bertentangan dengan PP 20/2026.
 
-- Peraturan Pemerintah Nomor 55 Tahun 2022.
-- Peraturan Pemerintah Nomor 20 Tahun 2026.
+## Siapa yang Boleh Memakai Tarif 0,5%
 
-## Wajib Pajak yang Dapat Menggunakan Tarif 0,5%
+| Jenis wajib pajak | Sampai kapan | Dasar |
+|---|---|---|
+| Orang pribadi | Tanpa batas waktu | PP 20/2026 Pasal 57 ayat (1), Pasal 59 dihapus |
+| PT perorangan | Tanpa batas waktu | PP 20/2026 Pasal 57 ayat (1), Pasal 59 dihapus |
+| Koperasi terdaftar 2021 sampai 21 April 2026 | Sampai tahun pajak 2029 | PP 20/2026 Pasal II angka 1 huruf b |
+| Koperasi terdaftar 2020 atau sebelumnya | Sudah habis | PP 55/2022 Pasal 59 |
+| Koperasi terdaftar sejak 22 April 2026 | 4 tahun pajak sejak terdaftar | PP 20/2026 Pasal 57 ayat (2) huruf f |
+| CV, firma, dan BUMDes terdaftar sebelum 22 April 2026 | 4 tahun pajak sejak terdaftar | PP 55/2022 Pasal 59, PP 20/2026 Pasal II angka 1 huruf e |
+| PT biasa terdaftar sebelum 22 April 2026 | 3 tahun pajak sejak terdaftar | PP 55/2022 Pasal 59, PP 20/2026 Pasal II angka 1 huruf e |
+| CV, firma, PT biasa, dan BUMDes terdaftar sejak 22 April 2026 | Tidak bisa | PP 20/2026 Pasal 57 ayat (1) |
 
-Tarif PPh Final 0,5% dapat digunakan oleh:
+Tahun terdaftar ikut dihitung sebagai tahun pertama. Usaha yang terdaftar sebelum 2018 dihitung mulai 2018, dan BUMDes yang terdaftar sebelum 2022 dihitung mulai 2022.
 
-- Wajib Pajak Orang Pribadi.
-- PT Perorangan.
+## Masa Peralihan CV, Firma, PT, dan BUMDes
 
-Penggunaan tarif tetap memperhatikan batas omzet dan ketentuan perpajakan yang berlaku.
+| Tahun terdaftar | PT biasa bisa sampai | CV, firma, dan BUMDes bisa sampai |
+|---|---|---|
+| 2022 | 2024 | 2025 |
+| 2023 | 2025 | 2026 |
+| 2024 | 2026 | 2027 |
+| 2025 | 2027 | 2028 |
+| 1 Januari sampai 21 April 2026 | 2028 | 2029 |
 
-## Masa Pemanfaatan Tarif 0,5%
+## Syarat Omzet Tahun Sebelumnya
 
-### Wajib Pajak Orang Pribadi
+- Omzet tahun sebelumnya paling banyak Rp4,8 miliar (PP 20/2026 Pasal 57 ayat (1) dan Pasal 58).
+- Untuk tahun pajak 2025 dan 2026, batas itu dihitung dari omzet usaha.
+- Mulai tahun pajak 2027, omzet digabung lebih dulu: usaha, pekerjaan bebas, penghasilan luar negeri, penghasilan yang kena PPh final lain, omzet suami atau istri yang pisah harta atau lapor sendiri, dan semua PT perorangan milik keduanya (PP 20/2026 Pasal 57 ayat (2) huruf e dan Pasal 58).
+- Orang pribadi dan PT perorangan yang omzet gabungannya lewat Rp4,8 miliar masih bisa memakai tarif 0,5% sampai akhir tahun pajak 2026 (PP 20/2026 Pasal II angka 1 huruf f).
+- Kalau omzet lewat Rp4,8 miliar di tengah tahun, tarif 0,5% tetap dipakai sampai akhir tahun itu. Tarif umum dipakai mulai tahun berikutnya.
 
-Melalui PP Nomor 20 Tahun 2026, batas waktu penggunaan tarif 0,5% dihapus.
+## Penghasilan yang Tidak Boleh Memakai Tarif 0,5%
 
-Wajib Pajak Orang Pribadi dapat menggunakan tarif ini tanpa batas waktu selama masih memenuhi persyaratan.
+- Penghasilan orang pribadi dari pekerjaan bebas, misalnya dokter, notaris, pengacara, akuntan, arsitek, konsultan, agen asuransi, seniman, dan kreator konten (PP 20/2026 Pasal 56 ayat (3) huruf a dan ayat (4)).
+- Penghasilan dari luar negeri yang pajaknya terutang atau sudah dibayar di luar negeri.
+- Penghasilan yang sudah punya PPh final sendiri, misalnya sewa tanah atau bangunan dan jasa konstruksi.
+- Penghasilan yang bukan objek pajak.
+- CV dan firma yang menjual jasa keahlian khusus pendirinya (PP 55/2022 Pasal 57 ayat (2) huruf b).
+- PT perorangan yang menjual jasa keahlian khusus pendirinya: masih bisa sampai tahun pajak 2026, tidak bisa mulai 2027 (PP 20/2026 Pasal 57 ayat (2) huruf b dan Pasal II angka 1 huruf f).
 
-### PT Perorangan
+## Tidak Bisa Kembali Setelah Pindah ke Tarif Umum
 
-PT Perorangan juga dapat menggunakan tarif 0,5% tanpa batas waktu selama omzet gabungan tidak melebihi Rp4,8 miliar dalam satu tahun pajak.
+Wajib pajak yang memilih tarif umum, atau yang mulai 2027 kehilangan hak karena omzet gabungannya lewat Rp4,8 miliar, tidak bisa kembali memakai tarif 0,5% di tahun-tahun berikutnya (PP 20/2026 Pasal 57 ayat (4)).
 
-### Koperasi
+## Cara Menghitung PPh Final Bulanan
 
-Koperasi dapat menggunakan tarif PPh Final UMKM paling lama selama 4 tahun sejak tahun pajak terdaftar.
+Orang pribadi:
 
-### PT, CV, dan Firma
+> Omzet kena pajak = bagian omzet bulan ini yang berada di atas Rp500 juta, dihitung kumulatif sejak Januari
 
-PT, CV, dan Firma tidak berhak menggunakan tarif PPh Final 0,5% dan menggunakan ketentuan Pajak Penghasilan Badan sesuai peraturan yang berlaku.
+> PPh Final = 0,5% × omzet kena pajak
 
-## Masa Transisi
+PT perorangan, koperasi, CV, firma, PT, dan BUMDes:
 
-Ketentuan peralihan meliputi:
-
-- Wajib Pajak Orang Pribadi yang masa penggunaan tarifnya berakhir pada tahun pajak 2024 tetap dapat menggunakan tarif 0,5% pada tahun pajak berikutnya.
-- Wajib Pajak Badan yang sebelumnya masih menggunakan tarif PPh Final UMKM dapat menyelesaikan penggunaannya sampai akhir tahun 2026 sesuai ketentuan peralihan.
-
-## Cara Menghitung
-
-Rumus umum:
-
-> PPh Final = 0,5% × Dasar Pengenaan Pajak
-
-Bagi Wajib Pajak Orang Pribadi, dasar pengenaan pajak terlebih dahulu dikurangi fasilitas omzet Rp500 juta dalam satu tahun pajak apabila memenuhi syarat.
+> PPh Final = 0,5% × seluruh omzet bulan ini
 
 ## Contoh
 
-Omzet setelah dikurangi fasilitas Rp500 juta sebesar Rp200 juta.
-
-PPh Final:
-
-0,5% × Rp200.000.000 = Rp1.000.000
+Orang pribadi sudah mencatat omzet Rp480 juta dari Januari sampai November, lalu Rp60 juta di Desember. Omzet kena pajak Desember Rp40 juta, jadi PPh Final = 0,5% × Rp40.000.000 = Rp200.000.

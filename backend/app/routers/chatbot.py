@@ -6,7 +6,6 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.accounting import tax_engine
 from app.config.settings import settings
 from app.database.database import (
     check_db_connection,
@@ -18,7 +17,7 @@ from app.database.models import User
 from app.llm.embedding_service import is_embedding_ready
 from app.llm.ollama_service import OllamaError
 from app.middleware.auth import require_active_user
-from app.rag.prompt_builder import INJECTION_ANSWER, is_prompt_injection, normalize_query
+from app.rag.prompt_builder import INJECTION_ANSWER, detect_domain, is_prompt_injection, normalize_query
 from app.rag.rag_pipeline import ask
 from app.rag.retriever import RetrievedChunk
 from app.routers.panggil_ai import jalankan_di_thread, panggil_ai
@@ -31,8 +30,10 @@ from app.schemas.chatbot_schema import (
     TaxConsultRequest,
     TaxConsultResponse,
 )
+from app.schemas.report_schema import PPhFinalUMKMRequest
 from app.services import konsultasi_pajak
 from app.services.data_context_service import get_financial_context
+from app.services.konsultasi_pajak import HasilKonsultasi
 
 router = APIRouter(prefix="/chatbot", tags=["Chatbot"])
 
@@ -103,13 +104,16 @@ async def ask_chatbot(
     data_keuangan = None
 
     if not is_prompt_injection(pesan):
-        pph, ppn = konsultasi_pajak.hitung_dari_parameter(konsultasi_pajak.ekstrak_parameter_lokal(pesan))
-        if pph or ppn:
+        hitungan = _lanjutkan_hitungan(payload.data_pajak, pesan)
+        if not hitungan.ada and detect_domain(pesan) == "tax":
+            hitungan = konsultasi_pajak.hitung_dari_parameter(konsultasi_pajak.ekstrak_parameter_lokal(pesan))
+        if hitungan.ada:
             return ChatResponse(
                 session_id=_sesi_lokal(payload.session_id),
-                answer=konsultasi_pajak.susun_jawaban(pph, ppn),
-                has_financial_data=True,
+                answer=konsultasi_pajak.susun_jawaban(hitungan),
+                has_financial_data=hitungan.data_pajak is None,
                 corrected_message=pesan_diperbaiki,
+                data_pajak=hitungan.data_pajak,
             )
         data_keuangan = get_financial_context(db, current_user.id, pesan, upload_id=payload.upload_id)
 
@@ -120,7 +124,12 @@ async def ask_chatbot(
         sources=_sumber(hasil.sources),
         has_financial_data=data_keuangan is not None,
         corrected_message=pesan_diperbaiki,
+        data_pajak=payload.data_pajak,
     )
+
+
+def _lanjutkan_hitungan(data_pajak: PPhFinalUMKMRequest | None, pesan: str) -> HasilKonsultasi:
+    return konsultasi_pajak.lanjutkan_hitungan(data_pajak, pesan) if data_pajak else HasilKonsultasi()
 
 
 async def _parameter_pajak(pesan: str) -> dict | None:
@@ -145,13 +154,16 @@ async def tax_chat(
     pesan_diperbaiki = pesan if pesan != payload.message else None
 
     if not is_prompt_injection(pesan):
-        pph, ppn = konsultasi_pajak.hitung_dari_parameter(await _parameter_pajak(pesan))
-        if pph or ppn:
+        hitungan = _lanjutkan_hitungan(payload.data_pajak, pesan)
+        if not hitungan.ada:
+            hitungan = konsultasi_pajak.hitung_dari_parameter(await _parameter_pajak(pesan))
+        if hitungan.ada:
             return TaxChatResponse(
                 session_id=_sesi_lokal(payload.session_id),
-                answer=konsultasi_pajak.susun_jawaban(pph, ppn),
-                calculation=konsultasi_pajak.susun_perhitungan(pph, ppn),
+                answer=konsultasi_pajak.susun_jawaban(hitungan),
+                calculation=konsultasi_pajak.susun_perhitungan(hitungan),
                 corrected_message=pesan_diperbaiki,
+                data_pajak=hitungan.data_pajak,
             )
 
     hasil = await panggil_ai(ask, db, current_user.id, payload.session_id, pesan, None, payload.page)
@@ -160,6 +172,7 @@ async def tax_chat(
         answer=hasil.answer,
         sources=_sumber(hasil.sources),
         corrected_message=pesan_diperbaiki,
+        data_pajak=payload.data_pajak,
     )
 
 
@@ -170,12 +183,9 @@ async def tax_consult(
     current_user: User = Depends(require_active_user),
 ) -> TaxConsultResponse:
     """Hitung pajak dari isian kalkulator, lalu minta LLM menjelaskan kalau ada pertanyaan."""
+    isian = PPhFinalUMKMRequest.model_validate(payload.model_dump())
     try:
-        pph = tax_engine.hitung_pph_final_umkm(
-            omzet_bulan_ini=payload.omzet_bulan_ini,
-            omzet_kumulatif_sebelum_bulan_ini=payload.omzet_kumulatif_sebelum_bulan_ini,
-            wp_orang_pribadi=payload.wp_orang_pribadi,
-        )
+        pph = konsultasi_pajak.hitung_pph(isian)
         ppn = None
         if payload.include_ppn:
             if payload.nilai_transaksi is None:
@@ -186,10 +196,11 @@ async def tax_consult(
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
+    hitungan = HasilKonsultasi(isian, pph, ppn)
     pertanyaan = normalize_query(payload.pertanyaan) if payload.pertanyaan else None
     jawaban_kalkulator = TaxConsultResponse(
         session_id=_sesi_lokal(payload.session_id),
-        answer=konsultasi_pajak.susun_jawaban(pph, ppn),
+        answer=konsultasi_pajak.susun_jawaban(hitungan),
         pph=pph.__dict__,
         ppn=ppn.__dict__ if ppn else None,
         corrected_message=pertanyaan if pertanyaan != payload.pertanyaan else None,
@@ -199,9 +210,7 @@ async def tax_consult(
     if is_prompt_injection(pertanyaan):
         return jawaban_kalkulator.model_copy(update={"answer": INJECTION_ANSWER})
 
-    konteks = konsultasi_pajak.susun_konteks(
-        pph, ppn, payload.wp_orang_pribadi, payload.omzet_kumulatif_sebelum_bulan_ini
-    )
+    konteks = konsultasi_pajak.susun_konteks(hitungan)
     try:
         hasil = await jalankan_di_thread(
             ask, db, current_user.id, payload.session_id, pertanyaan, konteks, payload.page, LABEL_DATA_PAJAK

@@ -26,12 +26,15 @@ satu paket.
 
 - **Dasar hukum PPh Final UMKM** (0,5%) dan fasilitas bebas pajak
   Rp500 juta/tahun untuk WP Orang Pribadi — diperinci lebih lanjut lewat
-  PP 55/2022 (lihat `tax/02_pph_final_umkm.md`)
+  PP 55/2022 yang diubah PP 20/2026 (lihat `tax/tarif_pph_final_0,5%.md`)
+- **PTKP** — Rp54 juta untuk diri sendiri, ditambah Rp4,5 juta kalau kawin,
+  Rp54 juta kalau penghasilan istri digabung, dan Rp4,5 juta per tanggungan
+  paling banyak tiga (lihat `tax/ptkp_dan_penghasilan_suami_istri.md`)
 - **Perubahan lapisan tarif PPh Orang Pribadi** — menambah lapisan baru
   35% untuk penghasilan di atas Rp5 miliar/tahun (sebelumnya lapisan
   tertinggi 30%)
 - **Integrasi NIK-NPWP** — menyederhanakan administrasi bagi WP Orang
-  Pribadi (lihat `tax/01_npwp.md`)
+  Pribadi (lihat `tax/npwp.md`)
 
 ## Tujuan Utama UU HPP
 

@@ -12,11 +12,11 @@ Tax planning adalah pengaturan transaksi dan administrasi agar kewajiban pajak d
 
 \- Setelah PP 20 Tahun 2026, kelompok utama yang dapat menggunakan skema ini adalah Wajib Pajak orang pribadi, perseroan perorangan, dan koperasi dengan peredaran bruto tertentu.
 
-\- Peredaran bruto tahun sebelumnya tidak boleh melebihi Rp4,8 miliar dan harus dihitung secara gabungan sesuai Pasal 57 PP 20 Tahun 2026.
+\- Omzet tahun sebelumnya tidak boleh melebihi Rp4,8 miliar. Mulai tahun pajak 2027 dihitung secara gabungan dengan pekerjaan bebas, pasangan, dan PT perorangan milik sendiri sesuai Pasal 57 dan 58 PP 20 Tahun 2026.
 
 \- Penghasilan dari pekerjaan bebas, penghasilan luar negeri, penghasilan yang telah dikenai PPh Final tersendiri, dan penghasilan bukan objek pajak tidak dikenai tarif 0,5%.
 
-\- CV, firma, PT biasa, BUMDes/BUMDesma, dan badan lain yang dahulu menggunakan skema dapat memiliki hak transisi; kelayakan harus dicek dari bentuk badan, tanggal mulai, dan sisa jangka waktu lama.
+\- CV, firma, dan BUMDes/BUMDesma (4 tahun pajak) serta PT biasa (3 tahun pajak) yang terdaftar sebelum 22 April 2026 boleh menghabiskan sisa jangka waktunya. Yang terdaftar sejak tanggal itu tidak bisa.
 
 
 
@@ -46,7 +46,7 @@ Tax planning adalah pengaturan transaksi dan administrasi agar kewajiban pajak d
 
 \- Batas Rp500 juta dihitung kumulatif dari seluruh tempat usaha orang pribadi dan tidak berlaku untuk perseroan perorangan atau koperasi.
 
-\- Koperasi memiliki batas waktu penggunaan sesuai PP 20 Tahun 2026. Orang pribadi dan perseroan perorangan tetap harus memenuhi seluruh kriteria setiap tahun.
+\- Koperasi dibatasi 4 tahun pajak sejak terdaftar, atau sampai 2029 kalau terdaftar 2021 sampai 21 April 2026. Orang pribadi dan perseroan perorangan tetap harus memenuhi seluruh kriteria setiap tahun.
 
 
 
@@ -56,7 +56,7 @@ Tax planning adalah pengaturan transaksi dan administrasi agar kewajiban pajak d
 
 \- Wajib Pajak yang memenuhi syarat dapat memilih menggunakan tarif umum dengan menyampaikan pemberitahuan sesuai PMK 164 Tahun 2023.
 
-\- Pilihan tarif umum berlaku menurut waktu yang ditentukan dan tidak dapat diperlakukan sebagai pilihan sementara yang diubah setiap bulan.
+\- Setelah memilih tarif umum, Wajib Pajak tidak bisa kembali ke tarif 0,5% (PP 20/2026 Pasal 57 ayat (4)).
 
 \- Bandingkan omzet, margin laba, biaya yang dapat dibuktikan, kerugian, administrasi pembukuan, dan kebutuhan kredit pajak sebelum memilih.
 

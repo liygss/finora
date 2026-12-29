@@ -11,9 +11,9 @@ pengisian, atau spesifikasi sistem elektronik yang harus dipakai.
 ## Contoh Cakupan Peraturan Dirjen Pajak
 
 - **Tata cara pembuatan e-Faktur** — format, nomor seri, prosedur
-  pembatalan/penggantian faktur pajak (lihat `tax/07_efaktur.md`)
+  pembatalan/penggantian faktur pajak (lihat `tax/efaktur.md`)
 - **Tata cara pembuatan e-Bupot** — format bukti potong elektronik untuk
-  berbagai jenis PPh (lihat `tax/08_ebupot.md`)
+  berbagai jenis PPh (lihat `tax/ebupot.md`)
 - **Tata cara pendaftaran dan aktivasi akun Coretax** — prosedur teknis
   migrasi dari sistem lama ke sistem baru
 - **Petunjuk pengisian formulir SPT** — detail baris per baris formulir

@@ -16,6 +16,7 @@ export function cetakSpt(spt, hasil) {
   const identitas = [
     ['Nama', id.nama], ['NPWP atau NIK', id.npwp], ['Sumber penghasilan utama', labelJenis(id.jenis_form)],
     ['Status', STATUS_KAWIN.find((s) => s.nilai === id.status_kawin)?.label], ['NPWP atau NIK pasangan', id.npwp_pasangan],
+    ['Penghasilan istri', id.status_kawin === 'KK' && id.istri_digabung ? 'Digabung di SPT ini' : ''],
     ['Pekerjaan', id.pekerjaan_utama], ['Jenis usaha', id.jenis_usaha], ['KLU', id.klu],
     ['Telepon', id.no_telepon], ['Faksimile', id.no_faks], ['Alamat', [id.alamat, id.kelurahan_kecamatan].filter(Boolean).join(', ')],
     ['Pembetulan ke', id.pembetulan_ke || ''],
@@ -30,8 +31,9 @@ export function cetakSpt(spt, hasil) {
   const ringkasan = `${PERINGATAN}
     <table>${identitas.map(([label, nilai]) => `<tr><td class="redup" style="width:55mm">${label}</td><td>${aman(nilai)}</td></tr>`).join('')}</table>
     <h2>Hitungan pajak</h2>
-    <table>${barisHasil(id.jenis_form).map(([label, kunci, jumlah]) => `<tr${jumlah ? ' class="jumlah"' : ''}><td>${label}</td><td class="angka">${rupiah(hasil[kunci])}</td></tr>`).join('')}
-    <tr class="hasil"><td>${lebih ? 'Lebih bayar' : 'Kurang bayar'}</td><td class="angka">${rupiah(lebih ? hasil.angka_19b : hasil.angka_19a)}</td></tr></table>`
+    <table>${barisHasil(id.jenis_form, hasil).map(([label, kunci, jumlah]) => `<tr${jumlah ? ' class="jumlah"' : ''}><td>${label}</td><td class="angka">${rupiah(hasil[kunci])}</td></tr>`).join('')}
+    <tr class="hasil"><td>${lebih ? 'Lebih bayar' : 'Kurang bayar'}</td><td class="angka">${rupiah(lebih ? hasil.angka_19b : hasil.angka_19a)}</td></tr></table>
+    <p class="redup">PTKP: ${aman(hasil.ptkp_detail.uraian)}.</p>`
 
   const rincian = [
     usaha,

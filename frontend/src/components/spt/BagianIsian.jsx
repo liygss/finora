@@ -40,8 +40,17 @@ export function Identitas({ spt, ubah, onJenis }) {
           {(a) => <select {...a} value={id.status_kawin} onChange={(e) => ubah(['identitas', 'status_kawin'], e.target.value)} className="isian">{STATUS_KAWIN.map((s) => <option key={s.nilai} value={s.nilai}>{s.label}</option>)}</select>}
         </Field>
       </div>
-      {['HB', 'PH', 'MT'].includes(id.status_kawin) && (
-        <Catatan jenis="perhatian" judul="Hitungan untuk status ini belum lengkap">Pisah harta dan istri lapor sendiri perlu hitungan gabungan suami istri, yang belum dilakukan aplikasi ini. Pakai hasilnya sebagai gambaran saja.</Catatan>
+      {id.status_kawin === 'KK' && (
+        <label className="flex cursor-pointer items-start gap-3">
+          <input type="checkbox" checked={id.istri_digabung} onChange={(e) => ubah(['identitas', 'istri_digabung'], e.target.checked)} className="mt-1 size-4.5 shrink-0 accent-pandan" />
+          <span>Penghasilan istri digabung di SPT ini<span className="block text-sm text-redup">Centang kalau istri punya usaha atau lebih dari satu pemberi kerja, lalu masukkan penghasilannya di bagian Penghasilan. Gaji istri dari satu pemberi kerja yang sudah dipotong PPh 21 tidak digabung.</span></span>
+        </label>
+      )}
+      {['PH', 'MT'].includes(id.status_kawin) && (
+        <FieldNominal
+          label="Penghasilan bersih pasangan setahun" nilai={id.neto_pasangan} onUbah={(v) => ubah(['identitas', 'neto_pasangan'], Number(v) || 0)} className="max-w-md"
+          keterangan="PPh dihitung dari penghasilan berdua, lalu dibagi sebanding. Isi daftar tanggungan yang sama di SPT pasangan."
+        />
       )}
       <details className="border-t border-garis pt-5">
         <summary className="cursor-pointer font-medium">Data pelengkap (opsional)</summary>

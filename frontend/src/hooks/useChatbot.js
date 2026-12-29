@@ -184,7 +184,7 @@ export default function useChatbot() {
     setFollowUpSuggestions([])
     setMessages(prev => [...prev, {
       role: 'assistant',
-      content: 'Silakan tanya soal pajak. Sebutkan omzet dan bentuk usaha kalau ingin dihitungkan.',
+      content: 'Silakan tanya soal pajak. Untuk dihitungkan, sebutkan bentuk usaha, omzet bulan ini, dan omzet tahun lalu.',
       time: formatTime(),
     }])
   }, [])
@@ -210,6 +210,7 @@ export default function useChatbot() {
         message,
         session_id: sessionRef.current,
         page: 'Kalkulator Pajak',
+        data_pajak: messagesRef.current?.at(-1)?.dataPajak,
       })
       sessionRef.current = data.session_id
       setSessionId(data.session_id)
@@ -218,9 +219,10 @@ export default function useChatbot() {
         content: data.answer,
         sources: data.sources,
         ...(data.calculation ? { taxResult: data.calculation } : {}),
+        dataPajak: data.data_pajak,
         time: formatTime(),
       }])
-      if (data.calculation) {
+      if (data.calculation && !data.data_pajak) {
         setFollowUpSuggestions([
           { text: 'Bagaimana cara lapor SPT?', icon: 'FileText' },
           { text: 'Apa itu Coretax?', icon: 'HelpCircle' },
@@ -361,8 +363,10 @@ export default function useChatbot() {
       }
     }
 
+    const dataPajak = messagesRef.current?.at(-1)?.dataPajak
+
     // Smart detection: jika terlihat seperti transaksi, coba parse dulu
-    if (looksLikeTransaction(message)) {
+    if (!dataPajak && looksLikeTransaction(message)) {
       setLoading(true)
       const txMsg = {
         role: 'user',
@@ -420,6 +424,7 @@ export default function useChatbot() {
         session_id: sessionRef.current,
         page,
         upload_id: activeUploadId || undefined,
+        data_pajak: dataPajak,
       })
       sessionRef.current = data.session_id
       setSessionId(data.session_id)
@@ -463,6 +468,7 @@ export default function useChatbot() {
         sources: data.sources,
         has_financial_data: data.has_financial_data,
         summary: summaryCard,
+        dataPajak: data.data_pajak,
         time: formatTime(),
       }])
     } catch (err) {
