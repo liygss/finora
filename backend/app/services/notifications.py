@@ -8,13 +8,13 @@ Service untuk sistem notifikasi:
 from __future__ import annotations
 
 import calendar
-from datetime import date, datetime
+from datetime import date, timedelta
 from typing import Optional
 
 from sqlalchemy.orm import Session
 
 from app.accounting.dashboard_metrics import get_dashboard_summary
-from app.accounting.format import format_rupiah
+from app.accounting.format import format_bulan, format_rupiah
 from app.config.logging import get_logger
 from app.database.models import Notification, NotificationType, User
 
@@ -100,25 +100,6 @@ def mark_all_read(db: Session, user_id: str) -> int:
 # ---------------------------------------------------------------------------
 # Ringkasan Bulanan (sistem)
 # ---------------------------------------------------------------------------
-def _has_monthly_for_period(db: Session, user_id: str, year: int, month: int) -> bool:
-    """Apakah sudah ada notifikasi MONTHLY untuk tahun-bulan ini? Dipakai
-    untuk mencegah duplikat (hanya dibuat sekali per bulan)."""
-    start = datetime(year, month, 1)
-    last_day = calendar.monthrange(year, month)[1]
-    end = datetime(year, month, last_day, 23, 59, 59)
-    return (
-        db.query(Notification)
-        .filter(
-            Notification.user_id == user_id,
-            Notification.type == NotificationType.MONTHLY,
-            Notification.created_at >= start,
-            Notification.created_at <= end,
-        )
-        .first()
-        is not None
-    )
-
-
 def generate_monthly_summary(
     db: Session,
     user_id: str,
@@ -128,67 +109,41 @@ def generate_monthly_summary(
     sender_id: Optional[str] = None,
     commit: bool = True,
 ) -> Optional[Notification]:
-    """Buat Ringkasan Bulanan untuk user berdasarkan data jurnal.
-
-    - year/month default: bulan sebelum sekarang (e.g., di April 2026 ringkas
-      bulan Maret 2026).
-    - Tidak dibuat bila sudah ada notifikasi MONTHLY untuk periode itu
-      (dedup). Tidak dibuat bila user tidak punya transaksi bulan itu
-      supaya tidak spam notifikasi kosong.
-    """
-    today = date.today()
+    """Ringkas satu bulan, bawaannya bulan lalu; None kalau sudah pernah dibuat atau tidak ada transaksi."""
     if year is None or month is None:
-        if today.month == 1:
-            y, m = today.year - 1, 12
-        else:
-            y, m = today.year, today.month - 1
+        akhir_bulan = date.today().replace(day=1) - timedelta(days=1)
     else:
-        y, m = year, month
+        akhir_bulan = date(year, month, calendar.monthrange(year, month)[1])
 
-    if _has_monthly_for_period(db, user_id, y, m):
+    judul = f"Ringkasan {format_bulan(akhir_bulan)}"
+    sudah_ada = db.query(Notification.id).filter(
+        Notification.user_id == user_id,
+        Notification.type == NotificationType.MONTHLY,
+        Notification.title == judul,
+    ).first()
+    if sudah_ada:
         return None
 
-    last_day = calendar.monthrange(y, m)[1]
-    tanggal_per = date(y, m, last_day)
-    summary = get_dashboard_summary(db, tanggal_per, user_id=user_id)
-
-    # Lewati bila tidak ada transaksi di bulan itu (jangan spam notif kosong).
+    summary = get_dashboard_summary(db, akhir_bulan, user_id=user_id)
     if summary.jumlah_transaksi_bulan_ini == 0:
         return None
 
-    nama_bulan = _NAMA_BULAN.get(m, str(m))
-    pendapatan = format_rupiah(summary.pendapatan_bulan_ini)
-    beban = format_rupiah(summary.beban_bulan_ini)
-    laba = format_rupiah(summary.laba_rugi_bulan_ini)
-    n_tx = summary.jumlah_transaksi_bulan_ini
-
-    if summary.laba_rugi_bulan_ini >= 0:
-        pesan = (
-            f"Ringkasan {nama_bulan} {y}: pendapatan {pendapatan}, beban {beban}, "
-            f"laba {laba} dari {n_tx} transaksi."
-        )
-    else:
-        pesan = (
-            f"Ringkasan {nama_bulan} {y}: pendapatan {pendapatan}, beban {beban}, "
-            f"rugi {laba} dari {n_tx} transaksi."
-        )
+    laba = summary.laba_rugi_bulan_ini
+    pesan = (
+        f"Pendapatan {format_rupiah(summary.pendapatan_bulan_ini)}, beban {format_rupiah(summary.beban_bulan_ini)}, "
+        f"{'laba' if laba >= 0 else 'rugi'} {format_rupiah(abs(laba))} dari {summary.jumlah_transaksi_bulan_ini} transaksi."
+    )
 
     return create_notification(
         db,
         user_id=user_id,
         sender_id=sender_id,
         type=NotificationType.MONTHLY,
-        title=f"Ringkasan Bulanan — {nama_bulan} {y}",
+        title=judul,
         message=pesan,
         link="/dashboard",
         commit=commit,
     )
-
-
-_NAMA_BULAN = {
-    1: "Januari", 2: "Februari", 3: "Maret", 4: "April", 5: "Mei", 6: "Juni",
-    7: "Juli", 8: "Agustus", 9: "September", 10: "Oktober", 11: "November", 12: "Desember",
-}
 
 
 # ---------------------------------------------------------------------------

@@ -62,8 +62,8 @@ def submit_feedback(
                 user_id=admin.id,
                 sender_id=current_user.id,
                 type=NotificationType.ADMIN,
-                title="Feedback Baru",
-                message=f"{current_user.full_name} mengirim {payload.category.lower()}: {payload.subject}",
+                title="Pesan bantuan baru",
+                message=f"{current_user.full_name}: {payload.subject}",
                 link="/admin/feedback",
                 commit=False,
             )
@@ -244,8 +244,8 @@ def admin_reply(
         user_id=fb.user_id,
         sender_id=current_user.id,
         type=NotificationType.ADMIN,
-        title="Balasan Feedback",
-        message=f"Admin membalas feedback \"{fb.subject}\": {payload.admin_reply[:100]}",
+        title="Pesan Anda dibalas",
+        message=f"{fb.subject}: {payload.admin_reply[:100]}",
         link="/feedback",
         commit=True,
     )
