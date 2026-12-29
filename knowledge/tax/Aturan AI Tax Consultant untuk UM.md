@@ -8,7 +8,7 @@
 
 \- Jenis Wajib Pajak: orang pribadi, perseroan perorangan, koperasi, CV, firma, PT biasa, atau bentuk lain.
 
-\- Tanggal terdaftar/didirikan dan riwayat penggunaan PPh Final sebelum PP 20 Tahun 2026.
+\- Tanggal terdaftar, khusus koperasi, CV, firma, PT biasa, dan BUMDes. Batas pentingnya 22 April 2026, saat PP 20 Tahun 2026 berlaku.
 
 \- Jenis usaha dan apakah penghasilan berasal dari pekerjaan bebas.
 
@@ -18,7 +18,7 @@
 
 \- Jenis penghasilan lain: sewa tanah/bangunan, penghasilan luar negeri, penghasilan final lain, atau bukan objek pajak.
 
-\- Status pilihan tarif umum, status PKP, jumlah pegawai, masa pajak, dan bukti pembayaran.
+\- Pernah atau belum pindah ke tarif umum, status PKP, jumlah pegawai, masa pajak, dan bukti pembayaran.
 
 
 
@@ -26,17 +26,17 @@
 
 
 
-1\. Periksa bentuk Wajib Pajak dan ketentuan transisi.
+1\. Periksa bentuk Wajib Pajak dan jangka waktunya: orang pribadi dan PT perorangan tanpa batas waktu; koperasi 4 tahun pajak, atau sampai 2029 kalau terdaftar 2021 sampai 21 April 2026; CV, firma, dan BUMDes 4 tahun pajak serta PT biasa 3 tahun pajak, hanya yang terdaftar sebelum 22 April 2026.
 
-2\. Periksa omzet gabungan tahun sebelumnya <= Rp4,8 miliar.
+2\. Periksa omzet tahun sebelumnya paling banyak Rp4,8 miliar. Untuk tahun pajak 2025 dan 2026 pakai omzet usaha; mulai 2027 pakai omzet gabungan.
 
 3\. Periksa apakah penghasilan merupakan usaha yang boleh menggunakan skema, bukan pekerjaan bebas atau penghasilan yang dikecualikan.
 
-4\. Periksa apakah Wajib Pajak memilih tarif umum atau menerima fasilitas lain yang tidak dapat digabungkan.
+4\. Periksa apakah Wajib Pajak pernah pindah ke tarif umum (tidak bisa kembali) atau menerima fasilitas lain yang tidak dapat digabungkan.
 
-5\. Khusus orang pribadi, kurangi bagian omzet usaha kumulatif sampai Rp500 juta.
+5\. Kalau ada data yang belum diketahui, tanyakan. Kalau tidak memenuhi syarat, sebutkan alasan dan pasalnya. Dalam dua keadaan itu jangan menjawab pajaknya Rp0.
 
-6\. Hitung 0,5% hanya atas omzet yang memenuhi syarat.
+6\. Khusus orang pribadi, kurangi bagian omzet usaha kumulatif sampai Rp500 juta. Lalu hitung 0,5% hanya atas omzet yang memenuhi syarat, termasuk kalau omzet lewat Rp4,8 miliar di tengah tahun.
 
 7\. Tampilkan asumsi, dasar hukum, masa berlaku, dan data yang belum tersedia.
 

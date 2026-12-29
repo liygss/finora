@@ -16,14 +16,15 @@ PPh Final UMKM diatur dalam:
 
 ## Siapa yang Dapat Menggunakan PPh Final UMKM
 
-PPh Final UMKM dapat dimanfaatkan oleh Wajib Pajak yang memenuhi persyaratan sesuai ketentuan perpajakan.
+Sejak PP 20/2026 berlaku pada 22 April 2026, PPh Final UMKM dapat digunakan oleh:
 
-Secara umum, fasilitas ini dapat digunakan oleh:
+- Wajib Pajak Orang Pribadi, tanpa batas waktu;
+- PT Perorangan, tanpa batas waktu;
+- Koperasi, 4 tahun pajak sejak terdaftar. Koperasi yang terdaftar 2021 sampai 21 April 2026 bisa sampai tahun pajak 2029.
 
-- Wajib Pajak Orang Pribadi;
-- PT Perorangan.
+CV, firma, PT biasa, dan BUMDes yang terdaftar sebelum 22 April 2026 hanya boleh menghabiskan sisa jangka waktu lamanya: 3 tahun pajak sejak terdaftar untuk PT biasa, dan 4 tahun pajak untuk CV, firma, dan BUMDes. Yang terdaftar sejak 22 April 2026 tidak bisa memakai skema ini.
 
-Pemanfaatan fasilitas tetap memperhatikan batas omzet dan ketentuan lain yang berlaku.
+Syarat lain: omzet tahun sebelumnya paling banyak Rp4,8 miliar, penghasilannya bukan dari pekerjaan bebas, dan belum pernah pindah ke tarif umum. Rinciannya ada di dokumen Tarif PPh Final 0,5%.
 
 ## Karakteristik PPh Final UMKM
 

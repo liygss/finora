@@ -6,7 +6,7 @@
 
 
 
-Tidak. Setelah PP 20 Tahun 2026, kelompok utama adalah Wajib Pajak orang pribadi, perseroan perorangan, dan koperasi yang memenuhi syarat. Badan lama tertentu dapat menggunakan ketentuan transisi.
+Tidak. Setelah PP 20 Tahun 2026, kelompok utama adalah Wajib Pajak orang pribadi, perseroan perorangan, dan koperasi yang memenuhi syarat. CV, firma, PT biasa, dan BUMDes yang terdaftar sebelum 22 April 2026 hanya boleh menghabiskan sisa jangka waktu lamanya.
 
 
 
@@ -22,7 +22,7 @@ Tidak. Setelah PP 20 Tahun 2026, kelompok utama adalah Wajib Pajak orang pribadi
 
 
 
-Peredaran bruto tahun sebelumnya tidak lebih dari Rp4,8 miliar, dihitung secara gabungan sesuai ketentuan.
+Omzet tahun sebelumnya tidak lebih dari Rp4,8 miliar. Untuk tahun pajak 2025 dan 2026 yang dihitung omzet usaha. Mulai tahun pajak 2027 omzet pekerjaan bebas, luar negeri, penghasilan final lain, pasangan, dan PT perorangan milik sendiri ikut dijumlahkan (PP 20/2026 Pasal 57 ayat (2) huruf e dan Pasal 58).
 
 
 
@@ -46,7 +46,7 @@ Tidak. Batas dihitung kumulatif dari seluruh tempat atau kegiatan usaha orang pr
 
 
 
-Tidak sebagai kelompok baru dalam PP 20 Tahun 2026. Entitas yang sudah menggunakan skema sebelum perubahan dapat memiliki hak transisi sampai jangka waktu lama berakhir. Data tanggal mulai dan bentuk badan wajib diperiksa.
+Yang terdaftar sejak 22 April 2026 tidak bisa. Yang terdaftar sebelumnya bisa sampai jangka waktunya habis: PT biasa 3 tahun pajak, CV, firma, dan BUMDes 4 tahun pajak, dihitung sejak tahun terdaftar. Contohnya CV terdaftar 2023 bisa sampai tahun pajak 2026, dan PT terdaftar 2024 juga sampai 2026. Dasarnya PP 55/2022 Pasal 59 dan PP 20/2026 Pasal II angka 1 huruf e.
 
 
 
@@ -62,7 +62,7 @@ PP 20 Tahun 2026 menghapus batas waktu lama dalam Pasal 59 untuk kelompok yang t
 
 
 
-Koperasi tidak dapat menggunakan skema setelah melewati jangka waktu 4 tahun pajak sesuai ketentuan PP 20 Tahun 2026.
+Koperasi yang terdaftar sejak 22 April 2026 bisa selama 4 tahun pajak sejak terdaftar (PP 20/2026 Pasal 57 ayat (2) huruf f). Koperasi yang terdaftar 2021 sampai 21 April 2026 bisa sampai tahun pajak 2029 (Pasal II angka 1 huruf b). Koperasi yang terdaftar 2020 atau sebelumnya sudah habis masanya.
 
 
 
@@ -78,7 +78,7 @@ Penghasilan dari pekerjaan bebas tidak dikenai PPh Final 0,5%. Gunakan ketentuan
 
 
 
-Tidak. Ada pengecualian ketika perseroan perorangan dimiliki oleh orang pribadi yang memiliki keahlian khusus dan memberikan jasa sejenis pekerjaan bebas melalui perseroan tersebut.
+Tidak. PT perorangan yang menjual jasa sejenis pekerjaan bebas pendirinya, misalnya PT perorangan milik konsultan yang menjual jasa konsultasi, hanya bisa sampai tahun pajak 2026. Mulai 2027 tidak bisa (PP 20/2026 Pasal 57 ayat (2) huruf b dan Pasal II angka 1 huruf f).
 
 
 
@@ -102,7 +102,7 @@ Ya, selama masih memiliki kewajiban pelaporan. Pajak nihil atau bagian omzet yan
 
 
 
-Boleh jika memenuhi ketentuan pemberitahuan dalam PMK 164 Tahun 2023. Pilihan harus dianalisis sebelum tahun pajak terkait dan memiliki konsekuensi untuk tahun berikutnya.
+Boleh jika memenuhi ketentuan pemberitahuan dalam PMK 164 Tahun 2023. Setelah memilih tarif umum, Wajib Pajak tidak bisa kembali ke tarif 0,5% di tahun-tahun berikutnya (PP 20/2026 Pasal 57 ayat (4)).
 
 
 
@@ -118,7 +118,7 @@ Ketika peredaran bruto melebihi batas pengusaha kecil PPN, kewajiban pelaporan u
 
 
 
-Dalam kondisi tertentu, ya. Sistem harus memeriksa ketentuan penggabungan peredaran bruto dalam Pasal 57 PP 20 Tahun 2026, bukan menilai setiap NPWP atau usaha secara terpisah.
+Ya, mulai tahun pajak 2027, untuk menentukan batas Rp4,8 miliar. Omzet suami dan istri yang pisah harta atau lapor sendiri digabung, termasuk semua PT perorangan milik keduanya (PP 20/2026 Pasal 57 ayat (2) huruf e dan Pasal 58). Batas bebas Rp500 juta tetap dihitung masing-masing untuk suami dan istri (PMK 164/2023 Pasal 6).
 
 
 
@@ -135,6 +135,30 @@ Tidak. PPh Final 0,5% dihitung dari omzet yang memenuhi syarat, bukan laba. Keru
 
 
 Dalam transaksi tertentu dengan pemotong/pemungut, Surat Keterangan digunakan untuk menerapkan ketentuan PPh Final UMKM. Persyaratan dan validitasnya mengikuti PMK 164 Tahun 2023.
+
+
+
+\## 18. Bagaimana kalau omzet lewat Rp4,8 miliar di tengah tahun?
+
+
+
+Tarif 0,5% tetap dipakai sampai akhir tahun pajak itu, karena syaratnya melihat omzet tahun sebelumnya. Mulai tahun pajak berikutnya memakai tarif umum.
+
+
+
+\## 19. Kalau tidak bisa memakai 0,5%, apakah pajaknya nol?
+
+
+
+Tidak. Pajaknya dihitung dengan ketentuan lain: tarif Pasal 17 atas laba untuk orang pribadi (hitungannya bisa dibuat di menu SPT Tahunan), PPh Badan untuk CV, firma, PT, koperasi, dan BUMDes, atau PPh final lain untuk sewa bangunan dan konstruksi.
+
+
+
+\## 20. Data apa yang diperlukan untuk memastikan boleh atau tidak?
+
+
+
+Jenis wajib pajak, jenis penghasilan, omzet usaha tahun lalu, omzet lain yang ikut digabung, tanggal terdaftar (untuk koperasi, CV, firma, PT, dan BUMDes), dan apakah pernah pindah ke tarif umum. Kalau ada yang belum diketahui, hasilnya belum bisa dipastikan.
 
 
 

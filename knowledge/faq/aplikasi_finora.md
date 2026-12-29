@@ -2,280 +2,161 @@
 
 ## Tentang Finora
 
-Finora adalah aplikasi web pembukuan dan konsultasi pajak untuk
-pelaku UMKM di Indonesia. Aplikasi ini dibangun berdasarkan standar SAK EMKM
-(Sistem Akuntansi Keuangan Entitas Mikro, Kecil, dan Menengah) serta dilengkapi
-asisten AI (chatbot) yang bisa menjawab pertanyaan seputar akuntansi dan pajak.
+Finora adalah aplikasi web pembukuan dan pajak untuk pelaku UMKM di Indonesia. Laporannya disusun menurut SAK EMKM. Ada asisten AI yang bisa mencatat transaksi dari kalimat biasa dan menjawab pertanyaan soal akuntansi, pajak, dan cara memakai aplikasi.
 
 Finora dibuka lewat browser di komputer atau ponsel, tanpa memasang aplikasi.
 
-## Fitur Utama Finora
+## Menu Finora
 
-1. **Dashboard** — Ringkasan keuangan real-time (saldo kas/bank, pendapatan, beban, laba/rugi)
-2. **Upload Data** — Upload file CSV, XLSX, atau PDF untuk otomatis membuat jurnal
-3. **Jurnal Umum** — Pencatatan transaksi manual (debit/kredit) sesuai standar akuntansi
-4. **Laporan Keuangan** — Neraca saldo, laporan laba rugi, posisi keuangan (neraca), dan CALK
-5. **Daftar Akun** — Pengelolaan chart of accounts sesuai SAK EMKM
-6. **Kalkulator Pajak** — Hitung PPh Final UMKM (0,5%) dan PPN (11%/12%)
-7. **SPT Tahunan** — Isi formulir SPT 1770/1770S, hitung otomatis, simpan draft, cetak PDF
-8. **Chatbot AI** — Asisten AI untuk tanya jawab seputar akuntansi, pajak, dan penggunaan aplikasi
-9. **Knowledge Base** — Upload pengetahuan tambahan untuk chatbot (khusus admin)
-10. **Feedback** — Kirim komplain, pertanyaan, atau saran ke admin
+| Menu | Isi |
+|---|---|
+| Ringkasan | Kas, bank, pendapatan, beban, laba, dan hal yang perlu ditindaklanjuti |
+| Masukkan bukti | Unggah CSV, Excel, atau PDF lalu periksa sebelum menjadi jurnal |
+| Jurnal | Semua transaksi, tulis jurnal, dan jurnal penyesuaian |
+| Buku besar | Riwayat keluar masuk satu akun beserta saldonya |
+| Daftar akun | Daftar akun dan tambah akun |
+| Laporan keuangan | Laba rugi, posisi keuangan, neraca saldo, dan CALK |
+| Tutup buku | Mengunci satu tahun setelah semua transaksi dicatat |
+| Hitung pajak | Kalkulator PPh Final UMKM dan PPN |
+| SPT Tahunan | Kertas kerja SPT Tahunan Orang Pribadi |
 
----
+Asisten dibuka dari tombol **Asisten** di kanan atas. Bantuan & masukan, tampilan terang atau gelap, dan keluar ada di kanan atas layar.
 
-## Cara Login dan Registrasi
+## Cara Daftar dan Masuk
 
-### Registrasi Akun Baru
-1. Buka aplikasi Finora.
-2. Klik tombol **"Daftar"** atau **"Register"** di halaman login.
-3. Isi formulir registrasi: nama lengkap, email, dan password.
-4. Klik **"Daftar"** untuk membuat akun.
-5. Setelah berhasil, kamu akan diarahkan ke halaman login.
+### Daftar
+1. Di halaman masuk, klik **Daftar**.
+2. Isi nama lengkap, email, dan kata sandi (paling sedikit 8 karakter, ada huruf besar, huruf kecil, dan angka).
+3. Klik **Buat akun**.
+4. Isi data usaha dan pilih daftar akun yang cocok, lalu klik **Lanjut**. Catatan lama bisa langsung diunggah di langkah berikutnya atau dilewati.
 
-### Login
-1. Buka aplikasi Finora.
-2. Masukkan **email** dan **password** kamu.
-3. Klik **"Masuk"** atau **"Login"**.
-4. Jika lupa password, klik **"Lupa Password?"** untuk mereset password via email.
+### Masuk dan lupa kata sandi
+1. Isi email dan kata sandi, lalu klik **Masuk**.
+2. Kalau lupa, klik **Lupa kata sandi** dan tulis email akun. Tautan untuk membuat kata sandi baru dikirim ke email itu.
 
----
+## Cara Membaca Ringkasan
 
-## Cara Menggunakan Dashboard
+Halaman Ringkasan menampilkan kas dan bank, pendapatan, beban, dan laba bulan itu dibanding bulan sebelumnya. Di bawahnya ada hal yang perlu ditindaklanjuti, piutang dan utang, enam bulan terakhir, perkiraan tiga bulan, dan beban terbesar.
 
-Dashboard adalah halaman utama yang menampilkan ringkasan keuangan usaha kamu.
+Untuk mengubah periode, pakai pilihan di atas halaman: **Data terbaru**, **Pilih bulan**, atau **Rentang tanggal**.
 
-### Melihat Ringkasan Keuangan
-1. Setelah login, kamu akan langsung melihat Dashboard.
-2. **5 kartu utama** ditampilkan: Saldo Kas, Saldo Bank, Pendapatan Bulan Ini, Beban Bulan Ini, Laba/Rugi Bulan Ini.
-3. **3 kartu tahun berjalan**: Total Pendapatan, Total Beban, Laba/Rugi Tahun Berjalan.
-4. **Grafik batang** menunjukkan perbandingan Pendapatan vs Beban per bulan.
-5. **Grafik pie** menunjukkan komposisi Kas vs Bank.
+## Cara Memasukkan Bukti Transaksi
 
-### Mengubah Periode Laporan
-1. Gunakan **date picker** "Dari" dan "Sampai" untuk memilih rentang tanggal.
-2. Klik tombol **"Oke"** untuk menerapkan filter.
-3. Klik **"Bulan Ini"** untuk langsung ke periode bulan berjalan.
-4. Klik **"Otomatis"** untuk menggunakan periode otomatis berdasarkan data terakhir.
+Berkas yang bisa dibaca: CSV, Excel (.xlsx dan .xls), dan PDF yang teksnya bisa disalin. Ukuran paling besar 25 MB.
 
-### Quick Action
-- **"Tanya AI"** — Membuka chatbot untuk bertanya.
-- **"Upload File"** — Langsung ke halaman upload.
-- **"Jurnal Baru"** — Langsung ke halaman jurnal untuk membuat entri baru.
+1. Buka menu **Masukkan bukti**.
+2. Seret berkas ke kotak unggah atau pilih dari perangkat.
+3. Finora membaca berkas dan menampilkan jurnal yang akan dibuat. Baris yang tidak terbaca ikut disebutkan.
+4. Periksa hasilnya, lalu simpan. Jurnal baru masuk ke laporan setelah disimpan. Klik **Nanti saja** untuk menyimpannya lain waktu.
 
----
+Pastikan berkas punya kolom tanggal, keterangan, dan jumlah. PDF yang bukan berisi transaksi bisa disimpan supaya isinya dapat ditanyakan ke asisten, tanpa menambah jurnal.
 
-## Cara Upload Data Transaksi
+Menghapus berkas yang sudah disimpan juga menghapus jurnal yang berasal dari berkas itu. **Kosongkan semua data** menghapus semua berkas dan semua jurnal, dan tidak bisa dibatalkan.
 
-Halaman Upload memungkinkan kamu mengunggah file data transaksi untuk diproses otomatis menjadi jurnal.
+## Cara Menulis Jurnal
 
-### Format File yang Didukung
-- **CSV** (.csv)
-- **XLSX** (.xlsx) atau **XLS** (.xls)
-- **PDF** (.pdf) — data transaksi akan masuk ke jurnal; dokumen peraturan akan masuk ke knowledge base chatbot
-- **Ukuran maksimal:** 25 MB
+1. Buka menu **Jurnal**, lalu klik **Tulis jurnal**.
+2. Isi nomor bukti, tanggal, dan keterangan transaksi.
+3. Pilih akun di tiap baris dan isi debit atau kredit. Tambah baris kalau perlu.
+4. Jumlah debit dan kredit harus sama. Kalau sudah, muncul tulisan **Seimbang**.
+5. Klik **Simpan jurnal**.
 
-### Langkah Upload
-1. Buka halaman **Upload** dari menu sidebar.
-2. **Drag and drop** file ke area upload, atau klik **"Pilih File"** untuk memilih dari komputer.
-3. File akan terupload dan mulai diproses secara otomatis.
-4. **Status pemrosesan** ditampilkan secara real-time:
-   - **Menunggu** — File sudah diunggah, menunggu diproses.
-   - **Diproses** — Sedang diekstrak dan dinormalisasi.
-   - **Berhasil** — Data sudah masuk ke jurnal dan dashboard.
-   - **Gagal** — Terjadi error, cek pesan error yang ditampilkan.
-5. Setelah semua file selesai diproses, klik **"Lihat Dashboard"** untuk melihat ringkasan keuangan terbaru.
+Cara lain yang lebih cepat: buka asisten dan tulis transaksinya, misalnya "jual kopi tunai 150 ribu". Periksa jurnal yang diusulkan, lalu simpan.
 
-### Menghapus File
-- Klik ikon **tempat sampah** di samping file untuk menghapus satu file.
-- Klik **"Hapus Semua Data"** untuk menghapus seluruh data (hati-hati, ini tidak bisa dibatalkan).
+### Jurnal penyesuaian
+Klik **Penyesuaian** di menu Jurnal untuk mencatat pemakaian perlengkapan atau penyusutan peralatan. Isi nilainya, lalu klik **Simpan penyesuaian**.
 
----
+## Cara Melihat dan Mengunduh Laporan Keuangan
 
-## Cara Membuat Jurnal Transaksi
+1. Buka menu **Laporan keuangan**.
+2. Pilih **Laba rugi**, **Posisi keuangan**, **Neraca saldo**, atau **CALK**.
+3. Pilih tanggal laporan. Untuk satu periode saja, isi rentang di **Hanya transaksi antara**.
+4. Klik **Cetak atau PDF**, **Excel**, atau **CSV** untuk mengunduh.
 
-Jurnal Umum digunakan untuk mencatat transaksi keuangan secara manual.
+## Cara Mengelola Daftar Akun
 
-### Langkah Membuat Jurnal Baru
-1. Buka halaman **Jurnal** dari menu sidebar.
-2. Klik tombol **"Buat Jurnal"**.
-3. Isi informasi header:
-   - **No. Bukti** — Nomor bukti transaksi (contoh: "JV-001").
-   - **Tanggal** — Tanggal transaksi.
-   - **Deskripsi** — Keterangan singkat transaksi.
-4. Tambahkan **baris detail jurnal**:
-   - Pilih **Kode Akun** dari dropdown (contoh: Kas, Pendapatan, Beban Gaji).
-   - Masukkan jumlah **Debit** atau **Kredit** (hanya isi salah satu).
-   - Isi **Keterangan** untuk baris detail (opsional).
-5. Klik **"+ Tambah Baris"** untuk menambah baris detail lain.
-6. Pastikan **Total Debit = Total Kredit** (indikator hijau "Balance" akan muncul).
-7. Klik **"Simpan Jurnal"**.
+1. Buka menu **Daftar akun**. Akun bisa dicari menurut kode atau nama dan disaring menurut kelompok.
+2. Klik **Tambah akun** untuk membuat akun baru.
+3. Isi kode (contoh: 1-1500), nama akun, dan kelompok, lalu klik **Simpan akun**.
 
-### Tips
-- Setiap transaksi harus seimbang (total debit = total kredit).
-- Jurnal yang sudah disimpan akan langsung muncul di daftar dan mempengaruhi dashboard.
+Kode akun dan nomor bukti unik untuk tiap pengguna.
 
----
+## Cara Tutup Buku
 
-## Cara Melihat Laporan Keuangan
+Tutup buku dilakukan sekali setahun, setelah semua transaksi dan penyesuaian dicatat.
 
-Halaman Laporan menyediakan 4 jenis laporan keuangan sesuai SAK EMKM.
+1. Buka menu **Tutup buku** dan pilih tahunnya.
+2. Klik **Periksa dan tutup**, lalu periksa pendapatan, beban, dan laba bersihnya.
+3. Klik **Tutup buku**. Setelah itu jurnal di tahun tersebut terkunci.
 
-### Jenis Laporan
-1. **Neraca Saldo (Trial Balance)** — Daftar semua akun dengan saldo debit/kredit.
-2. **Laba Rugi (Income Statement)** — Pendapatan, HPP, beban operasional, dan laba bersih.
-3. **Posisi Keuangan (Balance Sheet)** — Aset, liabilitas, dan modal.
-4. **CALK (Catatan Atas Laporan Keuangan)** — Kebijakan akuntansi dan rincian.
+## Cara Menghitung PPh Final UMKM
 
-### Melihat Laporan
-1. Buka halaman **Laporan** dari menu sidebar.
-2. Pilih jenis laporan melalui **tab** di bagian atas.
-3. Atur **tanggal laporan** menggunakan date picker.
-4. Untuk Laporan Laba Rugi, kamu bisa mengatur **rentang tanggal** (dari — sampai).
-5. Klik **"Hari Ini"** untuk melihat laporan per tanggal hari ini.
+1. Buka menu **Hitung pajak**, pilih **PPh Final UMKM**.
+2. Pilih **Jenis wajib pajak**: orang pribadi, PT perorangan, koperasi, CV, firma, PT, atau BUMDes.
+3. Pilih **Jenis penghasilan**: usaha, jasa keahlian, atau sewa bangunan atau konstruksi.
+4. Untuk koperasi, CV, firma, PT, dan BUMDes, isi **Tanggal terdaftar**.
+5. Centang **Pernah pindah ke tarif umum** kalau pernah.
+6. Pilih bulan, lalu isi omzet bulan itu, omzet bulan-bulan sebelumnya, dan omzet usaha setahun lalu. Tombol **Ambil omzet dari pembukuan** mengisinya dari jurnal.
+7. Isi **Omzet lain** kalau ada omzet pekerjaan bebas, pasangan, atau PT perorangan milik sendiri.
+8. Klik **Hitung PPh**.
 
-### Export Laporan
-- Klik **"PDF (Semua)"** untuk mencetak/menyimpan semua laporan sebagai PDF.
-- Klik **"Excel (Semua)"** untuk mengunduh semua laporan dalam format XLSX.
-- Klik **"CSV (Semua)"** untuk mengunduh semua laporan dalam format CSV.
+Hasilnya salah satu dari tiga:
+- **PPh terutang**, kalau tarif 0,5% bisa dipakai, lengkap dengan omzet kena pajak dan dasar hukumnya.
+- **Tarif 0,5% tidak bisa dipakai**, dengan alasan dan pasalnya. Ini bukan berarti pajaknya nol.
+- **Belum bisa dipastikan**, kalau datanya kurang atau tahun pajaknya sebelum 2025.
 
----
+Asisten memakai hitungan yang sama. Tulis misalnya: "saya orang pribadi, omzet tahun lalu 900 juta, omzet bulan ini 60 juta, sebelumnya 480 juta, berapa PPh final?" Kalau ada data yang kurang, asisten akan menanyakannya.
 
-## Cara Mengelola Daftar Akun (Chart of Accounts)
+## Cara Menghitung PPN
 
-Daftar Akun berisi seluruh akun yang digunakan dalam pembukuan sesuai SAK EMKM.
+1. Buka menu **Hitung pajak**, pilih **PPN**.
+2. Isi harga barang atau jasa, lalu pilih harga itu belum atau sudah termasuk PPN.
+3. Centang **Barang mewah** kalau barangnya kena PPnBM. Tarifnya 12%, selain itu 11%.
+4. Klik **Hitung PPN**.
 
-### Melihat Daftar Akun
-1. Buka halaman **Akun** dari menu sidebar.
-2. Semua akun ditampilkan dalam tabel: Kode, Nama Akun, Kategori, Saldo Normal, Saldo.
-3. Gunakan **filter kategori** (Semua, Aset, Liabilitas, Modal, Pendapatan, Beban) untuk menyaring.
-4. Gunakan **kolom pencarian** untuk mencari akun berdasarkan kode atau nama.
+PPN hanya boleh dipungut oleh usaha yang sudah dikukuhkan sebagai Pengusaha Kena Pajak.
 
-### Menambah Akun Baru
-1. Klik tombol **"Tambah Akun"**.
-2. Isi form:
-   - **Kode Akun** — Kode unik akun (contoh: "1-1100").
-   - **Nama Akun** — Nama akun (contoh: "Kas").
-   - **Kategori** — Pilih: Aset, Liabilitas, Modal, Pendapatan, atau Beban.
-   - **Saldo Normal** — DEBIT atau KREDIT.
-   - **Sub Kategori** — Kategori lebih detail (opsional, contoh: "Kas & Bank").
-3. Klik **"Simpan Akun"**.
+## Cara Membuat Kertas Kerja SPT Tahunan
 
----
+Menu SPT Tahunan membantu menghitung SPT Tahunan Orang Pribadi. Hasilnya kertas kerja untuk disalin ke Coretax, bukan formulir resmi dan bukan bukti lapor. SPT Tahunan Badan belum tersedia.
 
-## Cara Menggunakan Kalkulator Pajak
+1. Buka menu **SPT Tahunan**, lalu klik **Mulai kertas kerja**. Ada juga contoh yang sudah terisi.
+2. Di **Identitas**, pilih sumber penghasilan utama (punya usaha atau karyawan), tahun pajak, dan status perkawinan.
+3. Isi **Penghasilan**, **Pajak yang sudah dibayar**, **Harta dan utang**, dan **Tanggungan**. Angka usaha bisa diambil dari laba rugi.
+4. Buka **Hasil** untuk melihat kurang bayar atau lebih bayar beserta cara menghitungnya.
+5. Klik **Simpan** untuk melanjutkan lain waktu, atau **Cetak atau PDF**.
 
-Halaman Pajak menyediakan kalkulator untuk menghitung kewajiban pajak UMKM.
+### Suami dan istri di kertas kerja SPT
+- Status "Kawin, pajak digabung": centang **Penghasilan istri digabung di SPT ini** kalau penghasilannya ikut dihitung. PTKP bertambah Rp54 juta.
+- Status "Kawin, pisah harta" atau "Kawin, istri lapor sendiri": isi **Penghasilan bersih pasangan setahun**. Pajak dihitung dari penghasilan berdua, lalu dibagi sebanding.
+- Status "Hidup berpisah (putusan hakim)": pajak dihitung sendiri-sendiri.
 
-### Hitung PPh Final UMKM
-1. Buka halaman **Pajak** dari menu sidebar.
-2. Di bagian **PPh Final UMKM**:
-   - Pilih **Tipe Wajib Pajak**: Orang Pribadi atau Badan/PT/CV.
-   - Masukkan **Omzet Bulan Ini** (pendapatan kotor bulan berjalan).
-   - Masukkan **Omzet Kumulatif Sebelumnya** (total omzet dari Januari sampai bulan lalu, opsional).
-3. Klik **"Hitung PPh Final"**.
-4. Hasil ditampilkan: omzet kena pajak, tarif 0,5%, dan PPh Final terutang.
-5. **Catatan**: Orang pribadi dengan omzet di bawah Rp 500 juta/tahun bebas PPh Final. Maksimum omzet kena PPh Final adalah Rp 4,8 miliar/tahun.
+## Cara Memakai Asisten
 
-### Hitung PPN (VAT)
-1. Di bagian **PPN**:
-   - Masukkan **Nilai Transaksi**.
-   - Centang **"Sudah termasuk PPN"** jika harga yang dimasukkan sudah termasuk PPN.
-   - Centang **"Barang mewah (12%)"** jika barang kena PPnBM.
-2. Klik **"Hitung PPN"**.
-3. Hasil ditampilkan: dasar pengenaan pajak, tarif (11% atau 12%), PPN terutang, dan harga termasuk PPN.
+1. Klik **Asisten** di kanan atas.
+2. Tulis transaksi atau pertanyaan, lalu tekan Enter. CSV, Excel, dan PDF bisa dilampirkan.
+3. Untuk pajak, klik **Mulai konsultasi pajak**, atau **Tanya soal pajak** di menu Hitung pajak.
+4. Percakapan lama ada di **Riwayat**. Klik **Percakapan baru** untuk memulai dari awal.
 
----
+Transaksi yang diusulkan asisten tidak masuk jurnal sebelum Anda menyimpannya.
 
-## Cara Mengisi SPT Tahunan
-
-Halaman SPT membantu kamu mengisi formulir SPT Tahunan PPh Orang Pribadi (1770 atau 1770S).
-
-### Pilih Jenis Formulir
-- **1770** — Untuk pengusaha/wirausaha/pekerja bebas dengan beberapa sumber penghasilan.
-- **1770S** — Untuk karyawan/pegawai dengan satu atau lebih pemberi kerja.
-
-### Langkah Pengisian
-1. Buka halaman **SPT** dari menu sidebar.
-2. Pilih jenis formulir (**1770** atau **1770S**) di sidebar.
-3. Isi setiap bagian secara berurutan:
-   - **Identitas WP** — NPWP, nama, status kawin, alamat, jenis usaha, pekerjaan.
-   - **Penghasilan** — Pilih metode: Pembukuan atau Pencatatan. Isi data penghasilan usaha, penghasilan dari pekerjaan, penghasilan lainnya, dan PPh Final.
-   - **Kredit Pajak** — Isi PPh 24, PPh 25 yang sudah dibayar, dan bukti potong/pemungutan.
-   - **Harta & Utang** — Daftar harta yang dimiliki dan utang yang masih ada.
-   - **Tanggungan** — Data tanggungan (nama, NIK, hubungan keluarga).
-   - **Permohonan** — Pilih opsi restitusi atau angsuran PPh 25.
-4. Buka bagian **"Hasil & Cetak"**.
-5. Klik **"Hitung & Preview"** untuk melihat perhitungan otomatis.
-6. **Simpan Draft** untuk menyimpan data sementara (bisa dilanjutkan nanti).
-7. **Cetak / Simpan PDF** untuk mencetak formulir SPT yang sudah jadi.
-
-### Tips
-- Klik **"Muat data contoh"** di sidebar untuk memuat data tutorial.
-- Draft yang disimpan bisa dimuat kembali kapan saja dari daftar draft di sidebar.
-
----
-
-## Cara Menggunakan Chatbot (Asisten AI)
-
-Chatbot Finora bisa menjawab pertanyaan seputar:
-- **Akuntansi dan pembukuan** (jurnal, neraca, laporan keuangan, SAK EMKM)
-- **Perpajakan** (PPh Final, PPN, SPT, NPWP, tarif pajak)
-- **Penggunaan aplikasi Finora** (cara pakai fitur, navigasi halaman, upload data, dll)
-- **Data keuangan kamu** (saldo, laba rugi, transaksi terakhir)
-
-### Cara Menggunakan
-1. Klik ikon chatbot di pojok kanan bawah (floating button) atau buka halaman **Chatbot** dari sidebar.
-2. Ketik pertanyaan di kolom input.
-3. Tekan **Enter** atau klik tombol **kirim**.
-4. Asisten AI akan menjawab berdasarkan pengetahuan yang tersedia dan data keuangan kamu.
-5. Kamu bisa melanjutkan percakapan (chatbot ingat konteks dalam satu sesi).
-6. Klik tombol **refresh** untuk memulai percakapan baru.
-
-### Contoh Pertanyaan yang Bisa Ditanyakan
-- "Apa itu SAK EMKM?"
-- "Cara membuat jurnal penjualan?"
-- "Berapa tarif PPh Final UMKM?"
+### Contoh pertanyaan
+- "Beli gula 250 ribu tunai"
 - "Berapa laba bersih bulan ini?"
-- "Cara upload data transaksi?"
-- "Fitur apa saja yang ada di Finora?"
-- "Apa fungsi halaman laporan?"
-- "Bagaimana cara mengisi SPT?"
+- "Apakah CV saya masih bisa memakai tarif 0,5%?"
+- "Apa beda laba rugi dan posisi keuangan?"
 
----
+## Cara Mengirim Bantuan & Masukan
 
-## Cara Mengelola Knowledge Base (Admin)
+1. Buka **Bantuan & masukan** dari menu akun di kanan atas.
+2. Pilih topiknya, isi judul dan pesan, lalu klik **Kirim pesan**.
+3. Balasan admin muncul di halaman yang sama.
 
-Halaman Knowledge Base memungkinkan admin mengelola pengetahuan yang digunakan chatbot.
+## Menu Admin
 
-### Menambah Pengetahuan Baru
-1. Buka halaman **Knowledge** dari menu sidebar (hanya admin yang bisa mengakses).
-2. Klik **"Tambah Knowledge"**.
-3. Isi form:
-   - **Judul** — Judul dokumen pengetahuan.
-   - **Kategori** — Pilih: Umum, Akuntansi, Pajak, SAK EMKM, Peraturan, atau FAQ.
-   - **Konten Pengetahuan** — Tulis konten dalam format Markdown. Gunakan heading (##, ###) untuk struktur yang rapi.
-4. Klik **"Simpan & Proses"**.
-5. Dokumen akan diproses (di-chunk dan di-embed) untuk digunakan oleh chatbot.
+Khusus admin: **Pengguna & sistem**, **Pesan masuk**, **Kirim notifikasi**, dan **Sumber jawaban**. Di Sumber jawaban, admin menambah bahan yang dipakai asisten untuk menjawab semua pengguna, jadi jangan memasukkan data pribadi.
 
-### Menghapus Pengetahuan
-- Klik ikon **tempat sampah** di samping item untuk menghapus pengetahuan.
+## Hal yang Perlu Diingat
 
----
-
-## Cara Mengirim Feedback
-
-1. Buka halaman **Feedback** dari menu sidebar.
-2. Pilih **kategori feedback**: Komplain, Pertanyaan, Saran, atau Lainnya.
-3. Isi **Subjek** (ringkasan masalah atau saran).
-4. Isi **Pesan** (penjelasan lengkap).
-5. Klik **"Kirim Feedback"**.
-6. Admin akan melihat dan merespon feedback kamu. Kamu bisa melihat riwayat dan balasan admin di halaman yang sama.
-
----
-
-## Tips Umum
-- **Data otomatis ter-update**: Setelah upload file atau membuat jurnal, dashboard dan laporan akan otomatis ter-update.
-- **Chatbot bukan pengganti konsultan**: Jawaban chatbot bersifat membantu untuk pemahaman, bukan keputusan resmi perpajakan. Untuk keputusan resmi, tetap verifikasi ke pajak.go.id atau konsultan pajak/akuntan bersertifikat.
-- **Simpan draft SPT**: Sebelum mengisi SPT resmi, gunakan fitur draft untuk berlatih dan memastikan data sudah benar.
-- **Gunakan keyboard shortcut**: Finora mendukung aksesibilitas keyboard untuk navigasi yang lebih cepat.
+- Ringkasan dan laporan ikut berubah setelah jurnal disimpan.
+- Jawaban asisten dan hitungan pajak adalah alat bantu. Cocokkan dengan pajak.go.id atau konsultan sebelum membayar atau melapor.

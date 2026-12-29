@@ -10,7 +10,9 @@ Untuk mengetahui besar pajak penghasilan yang harus dibayar, jumlah penghasilan 
 Wajib Pajak Badan
 •Tarif tetap 22% untuk WP Badan PT, CV, Firma, Yayasan (mulai 2022).
 •Pengurangan tarif 50% untuk bagian omzet hingga Rp4,8 miliar untuk badan usaha dengan omzet di bawah Rp50 miliar setahun.
-•Tarif PPh Final 0,5% untuk badan tertentu dengan omzet kurang dari Rp4,8 miliar setahun (sesuai PP No. 55 Tahun 2022).
+•Tarif PPh Final 0,5% untuk badan tertentu dengan omzet tahun lalu paling banyak Rp4,8 miliar (PP No. 55 Tahun 2022 yang diubah PP No. 20 Tahun 2026). Syarat dan jangka waktunya berbeda untuk PT perorangan, koperasi, CV, firma, dan PT.
+Wajib Pajak Orang Pribadi
+•Penghasilan neto setahun dikurangi PTKP, dibulatkan ke bawah ke ribuan penuh, lalu dikenai tarif berlapis Pasal 17: 5% sampai Rp60 juta, 15% sampai Rp250 juta, 25% sampai Rp500 juta, 30% sampai Rp5 miliar, dan 35% di atasnya.
 Unsur-Unsur Penghasilan Kena Pajak
 Berikut beberapa unsur-unsur yang perlu diketahui dalam menentukan penghasilan kena pajak sebelum dikenakan tarif pajak penghasilan untuk wajib pribadi maupun badan.
 Unsur Penghasilan Kena Pajak untuk Wajib Pajak Badan
