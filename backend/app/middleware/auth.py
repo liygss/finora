@@ -1,6 +1,6 @@
 """
 Utilitas autentikasi: hashing password, pembuatan & verifikasi JWT,
-signed download token (itsdangerous), serta dependency `get_current_user`
+token bertanda tangan untuk email (itsdangerous), serta dependency `get_current_user`
 untuk dipakai di router yang butuh login.
 
 Autentikasi menggunakan httpOnly cookie (bukan Authorization header).
@@ -9,7 +9,7 @@ Autentikasi menggunakan httpOnly cookie (bukan Authorization header).
 import re
 from datetime import datetime, timedelta, timezone
 
-from fastapi import Cookie, Depends, HTTPException, Request, status
+from fastapi import Depends, HTTPException, Request, status
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 from sqlalchemy.orm import Session
@@ -20,7 +20,7 @@ from app.database.database import get_db
 from app.database.models import RoleUser, User
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-_download_serializer = URLSafeTimedSerializer(settings.SECRET_KEY)
+_token_serializer = URLSafeTimedSerializer(settings.SECRET_KEY)
 
 
 # ---------------------------------------------------------------------------
@@ -78,22 +78,22 @@ def decode_access_token(token: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Signed download token (itsdangerous) — untuk <a href> download
+# Token verifikasi email (itsdangerous)
 # ---------------------------------------------------------------------------
-def create_download_token(user_id: str) -> str:
-    """Buat signed token one-time untuk download file via <a href>."""
-    return _download_serializer.dumps({"uid": user_id}, salt="download")
+EMAIL_VERIFICATION_MAX_AGE = 24 * 60 * 60
 
 
-def verify_download_token(token: str, max_age: int = 3600) -> str:
-    """Verifikasi signed download token. Mengembalikan user_id."""
+def create_email_verification_token(email: str) -> str:
+    return _token_serializer.dumps({"email": email}, salt="verify-email")
+
+
+def verify_email_verification_token(token: str) -> str:
     try:
-        data = _download_serializer.loads(token, salt="download", max_age=max_age)
-        return data["uid"]
+        return _token_serializer.loads(token, salt="verify-email", max_age=EMAIL_VERIFICATION_MAX_AGE)["email"]
     except (BadSignature, SignatureExpired) as exc:
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token download tidak valid atau sudah kedaluwarsa",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Token verifikasi tidak valid atau sudah kedaluwarsa",
         ) from exc
 
 
@@ -105,13 +105,13 @@ PASSWORD_RESET_MAX_AGE = 30 * 60  # 30 menit
 
 def create_password_reset_token(email: str) -> str:
     """Buat signed token one-time untuk reset password berbasis email."""
-    return _download_serializer.dumps({"email": email}, salt="password-reset")
+    return _token_serializer.dumps({"email": email}, salt="password-reset")
 
 
 def verify_password_reset_token(token: str) -> str:
     """Verifikasi signed reset token. Mengembalikan email. Raise 401 jika tidak valid."""
     try:
-        data = _download_serializer.loads(token, salt="password-reset", max_age=PASSWORD_RESET_MAX_AGE)
+        data = _token_serializer.loads(token, salt="password-reset", max_age=PASSWORD_RESET_MAX_AGE)
         return data["email"]
     except (BadSignature, SignatureExpired) as exc:
         raise HTTPException(
