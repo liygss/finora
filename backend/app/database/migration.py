@@ -15,6 +15,7 @@ dipakai, jadikan Alembic sebagai satu-satunya sumber kebenaran skema.
 """
 
 from sqlalchemy import exists, inspect, text
+from sqlalchemy.orm import Session
 
 from app.accounting.akun import tambah_akun_yang_belum_ada
 from app.config.logging import get_logger, setup_logging
@@ -70,7 +71,6 @@ COA_TEMPLATES: dict[str, dict] = {
             ("1-1000", "Kas", KategoriAkun.ASET, "Aset Lancar", SaldoNormal.DEBIT),
             ("1-1100", "Bank", KategoriAkun.ASET, "Aset Lancar", SaldoNormal.DEBIT),
             ("1-1200", "Piutang Usaha", KategoriAkun.ASET, "Aset Lancar", SaldoNormal.DEBIT),
-            ("1-1300", "Uang Muka Pelanggan", KategoriAkun.ASET, "Aset Lancar", SaldoNormal.DEBIT),
             ("1-1400", "Perlengkapan", KategoriAkun.ASET, "Aset Lancar", SaldoNormal.DEBIT),
             ("1-2000", "Peralatan", KategoriAkun.ASET, "Aset Tetap", SaldoNormal.DEBIT),
             ("1-2100", "Akumulasi Penyusutan Peralatan", KategoriAkun.ASET, "Aset Tetap", SaldoNormal.KREDIT),
@@ -303,7 +303,7 @@ def create_tables() -> None:
     logger.info("Tabel database siap.")
 
 
-def seed_bootstrap_admin(db: "Session | None" = None) -> None:
+def seed_bootstrap_admin(db: Session | None = None) -> None:
     """Pastikan email BOOTSTRAP_ADMIN_EMAIL menjadi ADMIN.
 
     - Bila user sudah ada: role di-upgrade ke ADMIN, aktif, dan ditandai

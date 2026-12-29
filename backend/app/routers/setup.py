@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.accounting.akun import tambah_akun_yang_belum_ada
+from app.accounting.akun import terapkan_daftar_akun
 from app.config.logging import get_logger
 from app.database.database import get_db
 from app.database.models import KategoriAkun, SaldoNormal, User
@@ -113,7 +113,7 @@ def apply_coa_template(
             detail=f"Template '{payload.template_id}' tidak ditemukan. Pilih: {', '.join(COA_TEMPLATES.keys())}",
         )
 
-    accounts_added = tambah_akun_yang_belum_ada(db, current_user.id, template["accounts"])
+    accounts_added = terapkan_daftar_akun(db, current_user.id, template["accounts"])
     db.commit()
     logger.info("Setup: template '%s' diterapkan, %d akun ditambahkan", payload.template_id, accounts_added)
 
@@ -146,13 +146,13 @@ def apply_custom_coa(
         if not kategori or not saldo:
             continue
         akun_valid.append((acc.kode_akun, acc.nama_akun, kategori, acc.sub_kategori, saldo))
-    accounts_added = tambah_akun_yang_belum_ada(db, current_user.id, akun_valid)
+    accounts_added = terapkan_daftar_akun(db, current_user.id, akun_valid)
     db.commit()
     logger.info("Setup: custom COA, %d akun ditambahkan", accounts_added)
 
     return {
         "status": "ok",
-        "message": f"{accounts_added} akun custom berhasil disimpan",
+        "message": "Daftar akun berhasil disimpan",
         "accounts_added": accounts_added,
     }
 

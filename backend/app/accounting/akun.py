@@ -9,7 +9,7 @@ from collections.abc import Iterable
 
 from sqlalchemy.orm import Session
 
-from app.database.models import Akun, KategoriAkun, SaldoNormal
+from app.database.models import Akun, JurnalDetail, KategoriAkun, SaldoNormal
 
 DataAkun = tuple[str, str, KategoriAkun, str | None, SaldoNormal]
 
@@ -44,6 +44,24 @@ def tambah_akun_yang_belum_ada(db: Session, user_id: str, daftar_akun: Iterable[
     ]
     db.add_all(akun_baru)
     return len(akun_baru)
+
+
+def terapkan_daftar_akun(db: Session, user_id: str, daftar_akun: Iterable[DataAkun]) -> int:
+    """Samakan akun pengguna dengan daftar tanpa commit; akun yang sudah dipakai di jurnal tidak diubah."""
+    daftar_akun = list(daftar_akun)
+    sudah_dijurnal = db.query(JurnalDetail.id).filter(JurnalDetail.akun_id == Akun.id).exists()
+    akun_kosong = {
+        akun.kode_akun: akun for akun in db.query(Akun).filter(Akun.user_id == user_id, ~sudah_dijurnal)
+    }
+    for kode, nama, kategori, sub_kategori, saldo_normal in daftar_akun:
+        akun = akun_kosong.get(kode)
+        if akun is None:
+            continue
+        akun.nama_akun = nama
+        akun.kategori = kategori
+        akun.sub_kategori = sub_kategori
+        akun.saldo_normal = saldo_normal
+    return tambah_akun_yang_belum_ada(db, user_id, daftar_akun)
 
 
 def saldo_bertambah_di_debit(saldo_normal: SaldoNormal) -> bool:
